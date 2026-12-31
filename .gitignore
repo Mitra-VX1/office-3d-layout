@@ -1,4 +1,4 @@
-# Real office data must never go in this public repository
+# Private copies of the list. Only systems.json is public.
 *data*.json
 *.csv
 *.xlsx
