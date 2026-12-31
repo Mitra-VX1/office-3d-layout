@@ -135,7 +135,7 @@ function filter(keep){const L=list(),s=L.filter(hit),ids=new Set(s.map(d=>d.k));
  const sec=(t,g,c,k)=>{const o=openG.has(k);return g.length?'<section><h2><button class="gh" data-g="'+e(k)+'" aria-expanded="'+o+'">'+AR+e(t)+' <b>'+g.length+'</b></button></h2>'+(o?'<div class="cards">'+g.map(desk).join('')+'</div>':'')+'</section>':''};
  $('map').innerHTML=mapOn?sec('Licensed systems',s.filter(isL),1,'m:lic')+teams(s).map(t=>sec(t||'No team',s.filter(d=>!isL(d)&&val(d,'team')==t),0,'m:'+t)).join(''):'';$('msg').hidden=ready&&s.length>0;$('start').hidden=!ready||L.length>0;if(ready){$('msg').hidden=s.length>0||!L.length;$('msg').textContent='Nothing found.';$('tab').hidden=mapOn||!L.length}home()}
 // ---- 3D office: small model in the blank space, the same model opens full size
-let three=null;const load3=()=>three||=import('./office3d.js?v=2e0d5272').then(m=>{document.querySelectorAll('.wait').forEach(w=>w.hidden=true);m3=m;free();go3();return m}).catch(()=>{document.querySelectorAll('.wait').forEach(w=>w.textContent='3D could not load. Reload the page.');return null});
+let three=null;const load3=()=>three||=import('./office3d.js?v=af31ed54').then(m=>{document.querySelectorAll('.wait').forEach(w=>w.hidden=true);m3=m;free();go3();return m}).catch(()=>{document.querySelectorAll('.wait').forEach(w=>w.textContent='3D could not load. Reload the page.');return null});
 function small(){if(page=='home'&&!three)setTimeout(load3,200)}
 // ---- home: list on the left, summary or one system on the right
 function home(){const L=list().sort((a,b)=>(a.no||0)-(b.no||0)),n=f=>L.filter(f).length;if(!ready){$('tally').textContent='Loading…';$('sum').hidden=true;return}$('sum').hidden=false;
