@@ -1,0 +1,4 @@
+# Real office data must never go in this public repository
+*data*.json
+*.csv
+*.xlsx
