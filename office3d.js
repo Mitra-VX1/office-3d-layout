@@ -4,6 +4,9 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {Reflector} from 'three/addons/objects/Reflector.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 // Metres. x runs along the walkway (0 = dark glass, L = cabin glass); z from the white wall (0) to the windows (W).
 const L=13.9,W=6.5,H=2.9,E0=0,FAR=L+4.2,CZ=2.9,PZ=4.1,WF=L-2,BW=L+.05,QX=10.6,GH=2.62,SW=1.1,PI=Math.PI,$=i=>document.getElementById(i);
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
@@ -12,8 +15,6 @@ R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=.9;R.setClearColor(0
 // nothing in the office moves, so the shadows are drawn once and kept
 R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true;
 const S=new T.Scene(),cam=new T.PerspectiveCamera(45,1,.1,90);
-// layer 1: small things that are left out of the blurred floor reflection
-cam.layers.enable(1);
 S.environment=new T.PMREMGenerator(R).fromScene(new RoomEnvironment(R),.04).texture;
 
 // ---------- painted textures ----------
@@ -60,8 +61,8 @@ const surf=(nu,nv,f)=>{const g=new T.PlaneGeometry(1,1,nu,nv),p=g.attributes.pos
 const poly=(pts,d)=>{const s=new T.Shape(pts.map(p=>new T.Vector2(...p)));return new T.ExtrudeGeometry(s,{depth:d,bevelEnabled:true,bevelSize:.004,bevelThickness:.004,bevelSegments:2}).translate(0,0,-d/2)};
 class Kit{constructor(){this.b=new Map()}add(mt,g,mx){g=g.index?g.toNonIndexed():g.clone();for(const k in g.attributes)if(!['position','normal','uv'].includes(k))g.deleteAttribute(k);if(mx)g.applyMatrix4(mx);this.b.has(mt)||this.b.set(mt,[]);this.b.get(mt).push(g);return this}
  // list = places of a repeated thing, kept in one group per desk row, so rows out of view are not drawn
- put(list,small){const rows=new Map();for(const x of list||[]){const k=Math.round((x.elements[12]-1.75)/2.6);rows.has(k)||rows.set(k,[]);rows.get(k).push(x)}
-  for(const[mt,gs]of this.b){const g=mergeVertices(mergeGeometries(gs));for(const l of list?rows.values():[0]){const o=l?new T.InstancedMesh(g,mt,l.length):new T.Mesh(g,mt);if(l){l.forEach((x,i)=>o.setMatrixAt(i,x));o.computeBoundingSphere()}o.castShadow=!mt.transparent||mt==m.net;o.receiveShadow=!mt.isMeshBasicMaterial;if(small)o.layers.set(1);S.add(o)}}}}
+ put(list){const rows=new Map();for(const x of list||[]){const k=Math.round((x.elements[12]-1.75)/2.6);rows.has(k)||rows.set(k,[]);rows.get(k).push(x)}
+  for(const[mt,gs]of this.b){const g=mergeVertices(mergeGeometries(gs));for(const l of list?rows.values():[0]){const o=l?new T.InstancedMesh(g,mt,l.length):new T.Mesh(g,mt);if(l){l.forEach((x,i)=>o.setMatrixAt(i,x));o.computeBoundingSphere()}o.castShadow=!mt.transparent||mt==m.net;o.receiveShadow=!mt.isMeshBasicMaterial;S.add(o)}}}}
 const st=new Kit(),box=(w,h,d,x,y,z,mt,ry=0,r)=>st.add(mt,r?rb(w,h,d,r):bx(w,h,d),mat4(x,y,z,ry));
 // one-sided wall: seen from inside, see-through from outside
 const wall=(w,h,x,y,z,ry,mt=m.wall)=>{const p=new T.Mesh(new T.PlaneGeometry(w,h),mt);p.position.set(x,y,z);p.rotation.y=ry;p.receiveShadow=true;S.add(p)};
@@ -194,7 +195,7 @@ for(const r in rows){const n=rows[r].length/2,BL=n*SW,x=X[r];
   const id=r+(i+1);seats.push({id,r,t,sit,x,z:BL-SW*(k+.5),s});
  });
 }
-new Kit().add(m.steel,new T.SphereGeometry(.013,12,8).scale(1,1,.5)).put(P.dot,true);legs.put(P.leg);
+new Kit().add(m.steel,new T.SphereGeometry(.013,12,8).scale(1,1,.5)).put(P.dot);legs.put(P.leg);
 
 // ---------- cabin and waiting room ----------
 {const cx=L+2.05,cz=1.35;box(2.4,.018,1.05,cx,.751,cz,m.mint,0,.008);for(const a of[-.7,.7])box(.09,.72,.75,cx+a,.37,cz,m.wood,0,.004);box(1.4,.45,.04,cx,.48,cz,m.wood);
@@ -205,16 +206,20 @@ for(let i=0;i<5;i++)st.add(m.paper,cy(.022,.022,.6),mat4(cx+.3+i*.05,.785+(i%2)*
 box(.24,.29,.92,FAR-.13,2.45,2.35,m.steel,0,.04);box(.24,.29,.92,BW-.17,2.3,5.15,m.steel,0,.04);box(.01,.02,.8,BW-.295,2.19,5.15,m.blk);
 P.chair.push(mat4(12.95,0,4.62,-PI/2+.15),mat4(12.92,0,5.3,-PI/2-.06),mat4(12.95,0,5.97,-PI/2-.2));box(.55,.026,2.05,BW-.33,.737,5.32,m.top,0,.006);for(const z of[4.33,6.31])box(.5,.72,.03,BW-.33,.36,z,m.steel);
 }
-chair.put(P.chair);shell.put(P.shell);for(const k of['off','plan','model','cad'])if(P[k].length)panel(m[k]).put(P[k]);kb.put(P.kb,true);cpu.put(P.cpu);lap.put(P.lap,true);
-[[m.bottle,P.b1],[m.teal,P.b2],[m.lilac,P.b3]].forEach(([c,l])=>l.length&&bottle(c).put(l,true));st.put();
+chair.put(P.chair);shell.put(P.shell);for(const k of['off','plan','model','cad'])if(P[k].length)panel(m[k]).put(P[k]);kb.put(P.kb);cpu.put(P.cpu);lap.put(P.lap);
+[[m.bottle,P.b1],[m.teal,P.b2],[m.lilac,P.b3]].forEach(([c,l])=>l.length&&bottle(c).put(l));st.put();
 
 // ---------- light ----------
 S.add(new T.HemisphereLight(0xf6f8ff,0xb8aea2,.8));
 const sun=new T.DirectionalLight(0xffeeda,1.45);sun.position.set(5,13,12);sun.target.position.set(8,0,2.5);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.0004;sun.shadow.normalBias=.018;sun.shadow.radius=5;Object.assign(sun.shadow.camera,{left:-13,right:13,top:9,bottom:-9,near:2,far:32});S.add(sun,sun.target);
 for(const x of[2.5,7,11.5]){const s=new T.SpotLight(0xffe2bd,9,7,.75,.9,1.6);s.position.set(x,H-.2,1.3);s.target.position.set(x,1,0);S.add(s,s.target)}
 // polished floor reflection, only when standing inside
-const mirror=new Reflector(new T.PlaneGeometry(FAR-E0,W),{textureWidth:640,textureHeight:480,multisample:0,shader:{name:'floor',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null}},vertexShader:'uniform mat4 textureMatrix;varying vec4 u;varying vec3 w;void main(){u=textureMatrix*vec4(position,1.);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D tDiffuse;varying vec4 u;varying vec3 w;void main(){vec2 p=u.xy/u.w;vec3 c=vec3(0.);float t=0.;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){float k=exp(-float(i*i+j*j)*.32);c+=k*min(texture2D(tDiffuse,p+vec2(float(i)*.0032,float(j)*.0064)).rgb,vec3(2.));t+=k;}float f=pow(1.-abs(normalize(cameraPosition-w).y),3.);gl_FragColor=vec4(c/t,.05+.4*f);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}});
+const mirror=new Reflector(new T.PlaneGeometry(FAR-E0,W),{textureWidth:800,textureHeight:600,shader:{name:'floor',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null}},vertexShader:'uniform mat4 textureMatrix;varying vec4 u;varying vec3 w;void main(){u=textureMatrix*vec4(position,1.);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D tDiffuse;varying vec4 u;varying vec3 w;void main(){vec2 p=u.xy/u.w;vec3 c=vec3(0.);float t=0.;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){float k=exp(-float(i*i+j*j)*.32);c+=k*min(texture2D(tDiffuse,p+vec2(float(i)*.0032,float(j)*.0064)).rgb,vec3(2.));t+=k;}float f=pow(1.-abs(normalize(cameraPosition-w).y),3.);gl_FragColor=vec4(c/t,.05+.4*f);}'}});
 mirror.material.transparent=true;mirror.material.depthWrite=false;mirror.rotation.x=-PI/2;mirror.position.set(mid,.003,W/2);S.add(mirror);
+
+// ---------- picture ----------
+const comp=new EffectComposer(R,new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,samples:4}));comp.addPass(new RenderPass(S,cam));
+comp.addPass(new OutputPass());
 
 // ---------- where you can walk: 10 cm grid, blocked by desks, tables and walls (chairs are passed over) ----------
 const Q=.1,GX=Math.ceil(FAR/Q),GZ=Math.ceil(W/Q),free=new Uint8Array(GX*GZ),PAD=.22;
@@ -238,8 +243,8 @@ const EYE=1.5,me={x:.75,z:5.4,yaw:0,pitch:-.12},still=matchMedia('(prefers-reduc
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),lim=a=>Math.max(-1.2,Math.min(1.2,a));
 const ask=()=>{raf||=requestAnimationFrame(frame)},hide=()=>$('hint').className='gone';
 // picture size: up to this many pixels; a slow computer gets fewer, changed only while standing still
-let budget=2.2e6,times=[],W0=0,H0=0,P0=0;
-function pace(ms){times.push(ms);if(times.length<30)return;const m=times.sort((a,b)=>a-b)[15];times=[];if(m>21&&budget>8e5)slower=true}
+let budget=1.4e6,times=[],W0=0,H0=0,P0=0;
+function pace(ms){times.push(ms);if(times.length<30)return;const m=times.sort((a,b)=>a-b)[15];times=[];if(m>30&&budget>5e5)slower=true}
 let slower=false;
 function frame(t){raf=0;const gap=last?t-last:0,dt=Math.min(.1,gap?gap/1000:.016);last=t;if(gap&&gap<200)pace(gap);
  if(held.size){const f=(held.has('ArrowUp')?1:0)-(held.has('ArrowDown')?1:0),s=(held.has('ArrowRight')?1:0)-(held.has('ArrowLeft')?1:0);me.yaw+=s*dt*1.7;const x=me.x+Math.cos(me.yaw)*f*dt*2.2,z=me.z+Math.sin(me.yaw)*f*dt*2.2;if(open(x,me.z))me.x=x;if(open(me.x,z))me.z=z}
@@ -249,14 +254,14 @@ function frame(t){raf=0;const gap=last?t-last:0,dt=Math.min(.1,gap?gap/1000:.016
   if(walk.t>=1)walk=null}
  if(turn){ease=Math.min(4.5,ease+dt*11);const k=1-Math.exp(-dt*ease),a=wrap(turn.yaw-me.yaw),b=turn.pitch-me.pitch;me.yaw+=a*k;me.pitch+=b*k;if(!walk&&Math.abs(a)+Math.abs(b)<.002)turn=null}else ease=0;
  drawNow();
- if(walk||turn||held.size||(want&&Math.abs(want.yaw-me.yaw)+Math.abs(want.pitch-me.pitch)>.0006))ask();else{last=0;if(slower&&!pts.size){slower=false;budget=Math.max(8e5,budget*.75);size()}}}
-function drawNow(){if(!big)orbit();else{cam.position.set(me.x,EYE,me.z);cam.lookAt(me.x+Math.cos(me.yaw)*Math.cos(me.pitch),EYE+Math.sin(me.pitch),me.z+Math.sin(me.yaw)*Math.cos(me.pitch))}R.render(S,cam)}
+ if(walk||turn||held.size||(want&&Math.abs(want.yaw-me.yaw)+Math.abs(want.pitch-me.pitch)>.0006))ask();else{last=0;if(slower&&!pts.size){slower=false;budget*=.7;size()}}}
+function drawNow(){if(!big)orbit();else{cam.position.set(me.x,EYE,me.z);cam.lookAt(me.x+Math.cos(me.yaw)*Math.cos(me.pitch),EYE+Math.sin(me.pitch),me.z+Math.sin(me.yaw)*Math.cos(me.pitch))}comp.render()}
 const aim=q=>{const x=q.x-me.x,z=q.z-me.z,d=Math.hypot(x,z);return d<.05?{yaw:me.yaw,pitch:-.12}:{yaw:Math.atan2(z,x),pitch:Math.max(-.36,Math.min(-.1,Math.atan2(q.y-EYE,d)))}};
 function goTo(x,z,see){want=null;const p=route(me.x,me.z,x,z);if(!p)return;const l=p.map((q,i)=>i?Math.hypot(q[0]-p[i-1][0],q[1]-p[i-1][1]):0),len=l.reduce((a,b)=>a+b);
  if(still.matches){[me.x,me.z]=p[p.length-1];walk=null;turn=null;if(see)Object.assign(me,aim(see));return ask()}
  if(len<.12){walk=null;if(see)turn=aim(see);return ask()}
  walk={p,l,len,see,t:0,time:Math.max(.8,Math.min(6,len/2.3+.5)),look:false};ask()}
-const rc=new T.Raycaster();rc.layers.enable(1);const solid=[];S.traverse(o=>{if(o.isMesh&&o!=mirror&&(!o.material.transparent||o.material==m.frost||o.material==m.mint))solid.push(o)});
+const rc=new T.Raycaster(),solid=[];S.traverse(o=>{if(o.isMesh&&o!=mirror&&(!o.material.transparent||o.material==m.frost||o.material==m.mint))solid.push(o)});
 function touch(cx,cy){const bb=cv.getBoundingClientRect();rc.setFromCamera(new T.Vector2((cx-bb.left)/bb.width*2-1,1-(cy-bb.top)/bb.height*2),cam);const h=rc.intersectObjects(solid,false)[0];if(!h)return;const q=h.point,sq=h.object==floor?null:seatAt(q);if(sq)return seat(sq.id);on.pick?.(null);
  // step back a little from the thing touched, so it is in view; the floor is walked to exactly
  if(h.object==floor)return goTo(q.x,q.z);const d=Math.hypot(q.x-me.x,q.z-me.z)||1,b=q.y<H-.35?Math.min(q.x>L+1.5?3:1.2,d*.6):0;goTo(q.x-(q.x-me.x)/d*b,q.z-(q.z-me.z)/d*b,q.y<H-.35?q:null)}
@@ -279,8 +284,8 @@ cv.addEventListener('keydown',e=>{if(!/^Arrow/.test(e.key))return;e.preventDefau
 cv.addEventListener('keyup',e=>held.delete(e.key));cv.addEventListener('blur',()=>held.clear());
 cv.addEventListener('webglcontextrestored',()=>{R.shadowMap.needsUpdate=true;ask()});
 // a new size is drawn at once, so the picture never blinks
-function size(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;const p=Math.min(Math.max(1.5,Math.min(devicePixelRatio,2.5)),Math.max(.8,Math.sqrt(budget/(w*h))));
- if(w!=W0||h!=H0||p!=P0){W0=w;H0=h;P0=p;R.setPixelRatio(p);R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}drawNow()}
+function size(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;const p=Math.min(devicePixelRatio,2,Math.max(.8,Math.sqrt(budget/(w*h))));
+ if(w!=W0||h!=H0||p!=P0){W0=w;H0=h;P0=p;R.setPixelRatio(p);R.setSize(w,h,false);comp.setPixelRatio(p);comp.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}drawNow()}
 // ---------- small model (seen from above, no ceiling) or full walk-through ----------
 // eye.f goes from 0 (whole office) to 1 (close to one desk); frac = part of the width not under the side panels
 let big=false,az=.86,frac=1,goal={x:mid,z:W/2,f:0},gl=0,gt=0;const eye={...goal};
