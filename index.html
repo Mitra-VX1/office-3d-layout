@@ -93,7 +93,7 @@ td input,td select{height:44px;font-size:16px;min-width:0!important;border:1px s
 <dialog id="full" aria-label="3D office"><header><strong>3D office</strong><select id="go" aria-label="Find a system"></select><button id="out"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg>Close</button></header><div id="stage"><p class="wait">Loading 3D office…</p><div id="hint">Touch a system to see its details.</div><section id="info" aria-label="System details" hidden></section></div></dialog>
 <datalist id="teams"></datalist><datalist id="brands"></datalist><datalist id="versions"><option value="Licensed"></datalist><div id="toast" role="status" hidden><span></span><button>Undo</button></div>
 <script type="module">
-import {db as store,load,replace,toFile,site,isOwn} from './store.js';
+import {db as store,load,replace,toFile,site,isOwn} from './store.js?v=df862e26';
 const S={fault:'Fault',watch:'Slow / 16 GB',ok:'OK',idle:'Not used',none:'No details'};
 // field, heading, box width in px. "check" is the saved field behind Version.
 const C=[['who','Name',138],['team','Team',74],['id','System ID',92],['brand','Brand',146],['ram','RAM',60],['gpu','GPU',56],['disk','Disk',102],['st','Status',0],['check','Version',80],['soft','Software',212],['note','Note',180]];
@@ -127,7 +127,7 @@ function filter(keep){const L=list(),s=L.filter(hit),ids=new Set(s.map(d=>d.k));
  const sec=(t,g,c,k)=>{const o=openG.has(k);return g.length?'<section'+(c?' class="lic"':'')+'><h2><button data-g="'+e(k)+'" aria-expanded="'+o+'">'+AR+e(t)+' <span>'+g.length+'</span></button></h2>'+(o?'<div class="cards">'+g.map(desk).join('')+'</div>':'')+'</section>':''};
  $('map').innerHTML=mapOn?sec('Licensed systems',s.filter(isL),1,'m:lic')+teams(s).map(t=>sec(t||'No team',s.filter(d=>!isL(d)&&val(d,'team')==t),0,'m:'+t)).join(''):'';$('msg').hidden=ready&&s.length>0;const on=[{lic:'Licensed',oth:'Other systems'}[grp],S[stF],teF===null?'':teF||'No team'].filter(Boolean);$('now').hidden=!ready||!on.length;$('now').firstChild.textContent=on.join(', ')+': '+s.length;$('start').hidden=!ready||L.length>0;if(ready){$('msg').hidden=s.length>0||!L.length;$('msg').textContent='Nothing found.';$('tab').hidden=mapOn||!L.length}small()}
 // ---- 3D office: small model in the blank space, the same model opens full size
-let three=null;const load3=()=>three||=import('./office3d.js').then(m=>{document.querySelectorAll('.wait').forEach(w=>w.hidden=true);return m}).catch(()=>{document.querySelectorAll('.wait').forEach(w=>w.textContent='3D could not load. Reload the page.');return null});
+let three=null;const load3=()=>three||=import('./office3d.js?v=f2e4bbab').then(m=>{document.querySelectorAll('.wait').forEach(w=>w.hidden=true);return m}).catch(()=>{document.querySelectorAll('.wait').forEach(w=>w.textContent='3D could not load. Reload the page.');return null});
 function small(){const v=ready&&!$('q').value&&![...$(mapOn?'map':'tb').querySelectorAll('[data-g][aria-expanded=true]')].some(b=>b.offsetParent);$('o3').hidden=!v;if(v&&!three)setTimeout(load3,300)}
 async function open3(){if($('full').open)return;$('stage').prepend($('cv'));$('cv').tabIndex=0;$('hint').className='';$('full').showModal();$('cv').focus();const m=await load3();if(m)m.on.pick=id=>{at=id;info()};if($('full').open)m?.show(true)}
 $('full').addEventListener('close',async()=>{at=null;info();$('o3').prepend($('cv'));$('cv').tabIndex=-1;(await load3())?.show(false)});

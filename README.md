@@ -23,3 +23,7 @@ Everything in this repository is public. Do not add passwords or license keys.
     python -m http.server 8000
 
 Then open http://localhost:8000. There is no build step. Sizes in the 3D office are estimated from photos.
+
+## Changing the code
+
+Browsers keep old files for some minutes. After changing `store.js` or `office3d.js`, change its `?v=` value in `index.html` too.
