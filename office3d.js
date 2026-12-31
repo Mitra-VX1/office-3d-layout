@@ -7,11 +7,12 @@ import {Reflector} from 'three/addons/objects/Reflector.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 // Metres. x runs along the walkway (0 = dark glass, L = cabin glass); z from the white wall (0) to the windows (W).
 const L=13.9,W=6.5,H=2.9,E0=0,FAR=L+4.2,CZ=2.9,PZ=4.1,WF=L-2,BW=L+.05,QX=10.6,GH=2.62,SW=1.1,PI=Math.PI,$=i=>document.getElementById(i);
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const cv=$('cv'),R=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true,powerPreference:'high-performance'});
-R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=.9;R.setClearColor(0,0);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=.86;R.setClearColor(0,0);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFShadowMap;
 // nothing in the office moves, so the shadows are drawn once and kept
 R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true;
 const S=new T.Scene(),cam=new T.PerspectiveCamera(45,1,.1,90);
@@ -26,7 +27,7 @@ const slab=canvas(2048,1024,(g,w,h)=>{const d=g.createImageData(w/2,h/2);for(let
  const t=canvas(w/2,h/2,k=>k.putImageData(d,0,0));g.imageSmoothingQuality='high';g.drawImage(t,0,0,w,h);g.fillStyle='#6d6b68';g.fillRect(0,0,w,3);g.fillRect(0,h/2,w,3);g.fillRect(0,0,3,h/2);g.fillRect(w/2,0,3,h/2);g.fillRect(w/4,h/2,3,h/2);g.fillRect(w*.75,h/2,3,h/2)});
 const wood=(a,b)=>canvas(1024,512,(g,w,h)=>{g.fillStyle=a;g.fillRect(0,0,w,h);for(let i=0;i<420;i++){g.strokeStyle=b;g.globalAlpha=.05+rnd()*.16;g.lineWidth=.6+rnd()*2.4;const y=rnd()*h,k=rnd()*9;g.beginPath();for(let x=0;x<=w;x+=32)g.lineTo(x,y+Math.sin(x/170+k)*7+Math.sin(x/61+k*3)*2);g.stroke()}});
 const slat=canvas(512,512,(g,w,h)=>{const s=wood('#b98c5b','#6b4522');g.drawImage(s,0,0,w,h);for(let y=0;y<h;y+=32){const q=g.createLinearGradient(0,y,0,y+32);q.addColorStop(0,'rgba(20,10,4,.85)');q.addColorStop(.24,'rgba(20,10,4,.55)');q.addColorStop(.3,'rgba(255,230,190,.18)');q.addColorStop(1,'rgba(0,0,0,.08)');g.fillStyle=q;g.fillRect(0,y,w,32)}});
-const weave=canvas(256,256,(g,w,h)=>{g.fillStyle='#b7a591';g.fillRect(0,0,w,h);for(let i=0;i<w;i+=2){g.fillStyle=`rgba(${i%4?'60,40,25':'255,245,230'},${.05+rnd()*.09})`;g.fillRect(i,0,1,h);g.fillRect(0,i,w,1)}});
+const weave=canvas(256,256,(g,w,h)=>{g.fillStyle='#b7a591';g.fillRect(0,0,w,h);for(let i=0;i<w;i+=2){g.fillStyle=`rgba(${i%4?'60,40,25':'255,245,230'},${.03+rnd()*.05})`;g.fillRect(i,0,1,h);g.fillRect(0,i,w,1)}});
 const paint=canvas(256,256,(g,w,h)=>{const d=g.createImageData(w,h);for(let i=0;i<w*h;i++){const c=120+rnd()*30+fbm(i%w/9,(i/w|0)/9)*50;d.data.set([c,c,c,255],i*4)}g.putImageData(d,0,0)});
 const net=canvas(64,64,(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);g.fillStyle='#4a4a4a';for(let y=0;y<4;y++)for(let x=0;x<4;x++){g.beginPath();g.ellipse(x*16+(y%2?12:4),y*16+8,4.6,5.4,0,0,7);g.fill()}});
 const groove=canvas(1024,2048,(g,w,h)=>{g.fillStyle='#ecebe8';g.fillRect(0,0,w,h);const y=h*.52;for(let i=-34;i<30;i++){const a=w*.52+i*62;g.strokeStyle='#a3a2a0';g.lineWidth=i%4?8:20;g.beginPath();g.moveTo(a-1500,y-1500);g.lineTo(a,y);g.lineTo(a-1500,y+1500);g.stroke()}});
@@ -47,10 +48,10 @@ const M=(c,r=.6,o={})=>new T.MeshStandardMaterial({color:c,roughness:r,envMapInt
 const G=(c,op,o={})=>new T.MeshPhysicalMaterial({color:c,transparent:true,opacity:op,roughness:.04,metalness:0,envMapIntensity:.9,side:2,depthWrite:false,...o});
 const bump=tex(paint,8,3,false),scr=(c,i)=>M(0x000000,.3,{emissive:0xffffff,emissiveMap:tex(c),emissiveIntensity:i});
 const m={floor:M(0xb9b5ae,.34,{map:tex(slab,(FAR-E0)/3.2,W/1.6),envMapIntensity:.45}),wall:M(0xddd8d0,.92,{bumpMap:bump,bumpScale:.6}),ceil:M(0xf5f2ec,.95,{emissive:0xfff4e6,emissiveIntensity:.13}),skirt:M(0x8b8a88,.5),
-top:M(0xe6dfd1,.32),steel:M(0xe2e3e4,.38),part:M(0xd2ab8c,.38),blk:M(0x111214,.42),plastic:M(0x17181b,.5),seat:M(0x141518,.95),net:M(0x1a1b1e,.8,{alphaMap:tex(net,14,14,false),transparent:true,side:2}),silver:M(0xc3c6ca,.28,{metalness:.85}),
+top:M(0xe6dfd1,.32),steel:M(0xe2e3e4,.38),part:M(0xd2ab8c,.38),blk:M(0x232427,.42),plastic:M(0x2a2b2e,.5),seat:M(0x26272a,.95),net:M(0x2b2c2f,.8,{alphaMap:tex(net,14,14,false),transparent:true,side:2}),silver:M(0xc3c6ca,.28,{metalness:.85}),
 off:M(0x07080a,.14,{envMapIntensity:.8}),plan:scr(plan,.95),model:scr(model,.85),cad:scr(cad,1.1),keys:M(0xffffff,.55,{map:tex(keys)}),lap:M(0x9da1a6,.32,{metalness:.7}),
-glass:G(0xdfeeee,.13),dark:G(0x0b0d0e,.8,{envMapIntensity:1.2}),frost:G(0xc4c3aa,.975,{roughness:.55}),mint:G(0xc3ddd2,.92,{roughness:.12}),
-wood:M(0xffffff,.45,{map:tex(wood('#c39a68','#7a5128'))}),slat:M(0xffffff,.7,{map:tex(slat,9,1.9)}),slat2:M(0xffffff,.7,{map:tex(slat,.4,6)}),blind:M(0xffffff,.95,{map:tex(weave,4,4),emissive:0xc9a987,emissiveIntensity:.2}),day:new T.MeshBasicMaterial({color:new T.Color(3.2,3.4,3.6)}),lamp:new T.MeshBasicMaterial({color:new T.Color(4,3.8,3.4)}),
+glass:G(0x16211f,.11,{envMapIntensity:3.2,roughness:.02}),dark:G(0x0b0d0e,.8,{envMapIntensity:1.2}),frost:G(0xc4c3aa,.975,{roughness:.55}),mint:G(0xc3ddd2,.92,{roughness:.12}),
+wood:M(0xffffff,.45,{map:tex(wood('#c39a68','#7a5128'))}),slat:M(0xffffff,.7,{map:tex(slat,9,1.9)}),slat2:M(0xffffff,.7,{map:tex(slat,.4,6)}),blind:M(0xffffff,.95,{map:tex(weave,4,4),emissive:0xc9a987,emissiveIntensity:.2}),day:new T.MeshBasicMaterial({color:new T.Color(1.5,1.6,1.75)}),lamp:new T.MeshBasicMaterial({color:new T.Color(4,3.8,3.4)}),
 groove:M(0xffffff,.8,{map:tex(groove)}),paper:M(0xf4f2ec,.9),sheet:M(0xffffff,.85,{map:tex(sheet),side:2}),bottle:M(0xa9b0b6,.22,{metalness:.9}),teal:M(0x2f8f83,.35),lilac:M(0x9d86c4,.4),grom:M(0xb9b9b7,.5),red:M(0xa31f1a,.5)};
 
 // ---------- geometry helpers: everything is merged by material, repeated things are instanced ----------
@@ -208,16 +209,40 @@ chair.put(P.chair);shell.put(P.shell);for(const k of['off','plan','model','cad']
 [[m.bottle,P.b1],[m.teal,P.b2],[m.lilac,P.b3]].forEach(([c,l])=>l.length&&bottle(c).put(l));st.put();
 
 // ---------- light ----------
-S.add(new T.HemisphereLight(0xf6f8ff,0xb8aea2,.8));
-const sun=new T.DirectionalLight(0xffeeda,1.45);sun.position.set(5,13,12);sun.target.position.set(8,0,2.5);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.0004;sun.shadow.normalBias=.018;sun.shadow.radius=5;Object.assign(sun.shadow.camera,{left:-13,right:13,top:9,bottom:-9,near:2,far:32});S.add(sun,sun.target);
-for(const x of[2.5,7,11.5]){const s=new T.SpotLight(0xffe2bd,9,7,.75,.9,1.6);s.position.set(x,H-.2,1.3);s.target.position.set(x,1,0);S.add(s,s.target)}
+// light.bin holds the light at every 10 cm of the office, worked out once from the lamps, windows and all bounces:
+// colour (3) and main direction (3), as gzip. Without it the office uses simple lights.
+const GI=await fetch(new URL('./light.bin?v=dac5287f',import.meta.url)).then(r=>{if(!r.ok)throw 0;return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}).then(b=>{const n=[181,29,65],c=n[0]*n[1]*n[2],a=new Uint8Array(b);if(a.length!=c*6)throw 0;
+ return[0,3].map(o=>{const d=new Uint8Array(c*4);for(let i=0;i<c;i++){for(let k=0;k<3;k++)d[i*4+k]=a[i+(o+k)*c];d[i*4+3]=255}const t=new T.Data3DTexture(d,...n);t.format=T.RGBAFormat;t.minFilter=t.magFilter=T.LinearFilter;t.needsUpdate=true;return t})}).catch(()=>null);
+const uni={giA:{value:GI?.[0]},giB:{value:GI?.[1]},giK:{value:.8},eye0:{value:new T.Vector3(7.6,1.45,3.6)},b0:{value:new T.Vector3(E0,0,0)},b1:{value:new T.Vector3(FAR,H-.1,W)}};
+const PARS=`
+varying vec3 vW;uniform highp sampler3D giA,giB;uniform float giK;uniform vec3 eye0,b0,b1;
+vec3 giAt(vec3 p,vec3 n){vec3 q=(p+n*.075-.0)/vec3(18.1,2.9,6.5);vec3 a=texture(giA,q).rgb,d=(texture(giB,q).rgb-.5)*4.;return a*a*4.*giK*max(.04,1.+dot(d,n));}
+`;
+const lit=s=>{Object.assign(s.uniforms,uni);
+ s.vertexShader='varying vec3 vW;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvW=(modelMatrix*wq).xyz;');
+ // reflections start from the place itself, not from far away
+ const env=T.ShaderChunk.envmap_physical_pars_fragment.replace('reflectVec = inverseTransformDirection( reflectVec, viewMatrix );','reflectVec = inverseTransformDirection( reflectVec, viewMatrix );vec3 bt=max((b1-vW)/reflectVec,(b0-vW)/reflectVec);reflectVec=normalize(vW+reflectVec*max(0.,min(bt.x,min(bt.y,bt.z)))-eye0);');
+ s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>'+PARS).replace('#include <envmap_physical_pars_fragment>',env)
+ .replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
+ {vec3 gn=inverseTransformDirection(geometryNormal,viewMatrix),gv=inverseTransformDirection(geometryViewDir,viewMatrix);irradiance=giAt(vW,gn)*PI;iblIrradiance=vec3(0.);
+ #ifdef USE_ENVMAP
+ radiance*=clamp(dot(giAt(vW,reflect(-gv,gn)),vec3(.333))*1.5,.03,1.25);
+ #endif
+ }`)};
+const sun=new T.DirectionalLight(0xfff7ee,GI?.75:1.45);sun.position.set(...(GI?[10.5,13,6.2]:[5,13,12]));sun.target.position.set(8,0,GI?3:2.5);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.0004;sun.shadow.normalBias=.012;sun.shadow.radius=6;Object.assign(sun.shadow.camera,{left:-11,right:11,top:7,bottom:-7,near:2,far:22});S.add(sun,sun.target);
+if(GI)S.traverse(o=>{if(o.material?.isMeshStandardMaterial)o.material.onBeforeCompile=lit});
+else{S.add(new T.HemisphereLight(0xf6f8ff,0xb8aea2,.8));for(const x of[2.5,7,11.5]){const s=new T.SpotLight(0xffe2bd,9,7,.75,.9,1.6);s.position.set(x,H-.2,1.3);s.target.position.set(x,1,0);S.add(s,s.target)}}
 // polished floor reflection, only when standing inside
-const mirror=new Reflector(new T.PlaneGeometry(FAR-E0,W),{textureWidth:800,textureHeight:600,shader:{name:'floor',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null}},vertexShader:'uniform mat4 textureMatrix;varying vec4 u;varying vec3 w;void main(){u=textureMatrix*vec4(position,1.);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D tDiffuse;varying vec4 u;varying vec3 w;void main(){vec2 p=u.xy/u.w;vec3 c=vec3(0.);float t=0.;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){float k=exp(-float(i*i+j*j)*.32);c+=k*min(texture2D(tDiffuse,p+vec2(float(i)*.0032,float(j)*.0064)).rgb,vec3(2.));t+=k;}float f=pow(1.-abs(normalize(cameraPosition-w).y),3.);gl_FragColor=vec4(c/t,.05+.4*f);}'}});
+const mirror=new Reflector(new T.PlaneGeometry(FAR-E0,W),{textureWidth:720,textureHeight:540,multisample:0,shader:{name:'floor',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null}},vertexShader:'uniform mat4 textureMatrix;varying vec4 u;varying vec3 w;void main(){u=textureMatrix*vec4(position,1.);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D tDiffuse;varying vec4 u;varying vec3 w;void main(){vec2 p=u.xy/u.w;vec3 c=vec3(0.);float t=0.;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){float k=exp(-float(i*i+j*j)*.32);c+=k*min(texture2D(tDiffuse,p+vec2(float(i)*.0032,float(j)*.0064)).rgb,vec3(2.));t+=k;}float f=pow(1.-abs(normalize(cameraPosition-w).y),3.);gl_FragColor=vec4(c/t,.05+.4*f);}'}});
 mirror.material.transparent=true;mirror.material.depthWrite=false;mirror.rotation.x=-PI/2;mirror.position.set(mid,.003,W/2);mirror.userData.noAO=true;S.add(mirror);
+// shiny things reflect this office: a picture all around from the middle of the room, taken twice so reflections also have reflections
+if(GI){mirror.visible=false;const c=new T.WebGLCubeRenderTarget(256,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}),k=new T.CubeCamera(.05,40,c),g=new T.PMREMGenerator(R);k.position.copy(uni.eye0.value);S.add(k);for(let i=0;i<2;i++){k.update(R,S);const old=S.environment;S.environment=g.fromCubemap(c.texture).texture;old.dispose()}S.remove(k);c.dispose();g.dispose();mirror.visible=true}
 
 // ---------- picture ----------
 const comp=new EffectComposer(R,new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,samples:4}));comp.addPass(new RenderPass(S,cam));
-comp.addPass(new OutputPass());
+// soft glow around lamps, only inside
+const bloom=new UnrealBloomPass(new T.Vector2(256,256),.1,.5,1.15);{const z=bloom.setSize.bind(bloom);bloom.setSize=(w,h)=>z(w/2,h/2)}comp.addPass(bloom);
+const out=new OutputPass();{const f=out.material.fragmentShader,i=f.lastIndexOf('}');out.material.fragmentShader=f.slice(0,i)+'float dn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;gl_FragColor.rgb+=dn/255.;\n}'}comp.addPass(out);
 
 // ---------- where you can walk: 10 cm grid, blocked by desks, tables and walls (chairs are passed over) ----------
 const Q=.1,GX=Math.ceil(FAR/Q),GZ=Math.ceil(W/Q),free=new Uint8Array(GX*GZ),PAD=.22;
@@ -286,13 +311,17 @@ cv.addEventListener('webglcontextrestored',()=>{R.shadowMap.needsUpdate=true;ask
 function size(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;const p=Math.min(devicePixelRatio,2,Math.max(.8,Math.sqrt(budget/(w*h))));
  if(w!=W0||h!=H0||p!=P0){W0=w;H0=h;P0=p;R.setPixelRatio(p);R.setSize(w,h,false);comp.setPixelRatio(p);comp.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}drawNow()}
 // ---------- small model (seen from above, no ceiling) or full walk-through ----------
-let big=false,az=.62;
-function orbit(){const e=.72,t=new T.Vector3(mid,.5,W/2);cam.fov=26;cam.updateProjectionMatrix();
+// eye.f goes from 0 (whole office) to 1 (close to one desk); frac = part of the width not under the side panels
+let big=false,az=.86,frac=1,goal={x:mid,z:W/2,f:0},gl=0,gt=0;const eye={...goal};
+export function room(v){if(frac!=v){frac=v;if(!big)ask()}}
+export function focus(id){const k=seats.find(q=>q.id==id);goal=k?{x:k.x+k.s*.35,z:k.z,f:1}:{x:mid,z:W/2,f:0};if(big||matchMedia('(prefers-reduced-motion:reduce)').matches){Object.assign(eye,goal);if(!big)ask()}else if(!gl){gt=0;gl=requestAnimationFrame(glide)}}
+function glide(t){gl=0;const a=1-Math.exp(-(gt?Math.min(60,t-gt):16)/170);gt=t;let d=0;for(const k of['x','z','f']){d=Math.max(d,Math.abs(goal[k]-eye[k]));eye[k]+=(goal[k]-eye[k])*a}if(d<.004||big)Object.assign(eye,goal);else gl=requestAnimationFrame(glide);if(!big)drawNow()}
+function orbit(){const e=.86,t=new T.Vector3(mid,.5,W/2);cam.fov=26;cam.updateProjectionMatrix();
  const d=new T.Vector3(Math.sin(az)*Math.cos(e),Math.sin(e),Math.cos(az)*Math.cos(e));cam.position.copy(t).addScaledVector(d,30);cam.lookAt(t);cam.updateMatrixWorld();
  // move in or out until all corners of the office just fit
- let k=0;const v=new T.Vector3(),ty=Math.tan(cam.fov*PI/360),tx=ty*cam.aspect;for(const x of[E0,FAR])for(const y of[0,H])for(const z of[0,W]){v.set(x,y,z).applyMatrix4(cam.matrixWorldInverse);k=Math.max(k,30+v.z+Math.max(Math.abs(v.x)/tx,Math.abs(v.y)/ty)*1.04)}
- cam.position.copy(t).addScaledVector(d,k)}
+ let k=0;const v=new T.Vector3(),ty=Math.tan(cam.fov*PI/360),tx=ty*cam.aspect*frac;for(const x of[E0,FAR])for(const y of[0,H])for(const z of[0,W]){v.set(x,y,z).applyMatrix4(cam.matrixWorldInverse);k=Math.max(k,30+v.z+Math.max(Math.abs(v.x)/tx,Math.abs(v.y)/ty)*1.04)}
+ t.set(eye.x,.5+.3*eye.f,eye.z);cam.position.copy(t).addScaledVector(d,k+(Math.min(k,12)-k)*eye.f)}
 export function spin(a){az+=a;ask()}
-export function show(v){big=v;mark(null);ceil.visible=mirror.visible=v;walk=turn=want=null;held.clear();last=0;if(v){fov=cv.clientWidth<cv.clientHeight?70:60;cam.fov=fov;cam.updateProjectionMatrix()}size()}
+export function show(v){big=v;mark(null);ceil.visible=mirror.visible=bloom.enabled=v;uni.giK.value=v?.82:1.2;sun.intensity=GI?v?.42:.85:1.45;walk=turn=want=null;held.clear();last=0;if(v){fov=cv.clientWidth<cv.clientHeight?70:60;cam.fov=fov;cam.updateProjectionMatrix()}size()}
 // draw the inside once now, so opening the full 3D does not stutter
 show(true);show(false);new ResizeObserver(()=>{if(cv.clientWidth!=W0||cv.clientHeight!=H0)size()}).observe(cv);

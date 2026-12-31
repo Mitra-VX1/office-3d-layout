@@ -1,6 +1,6 @@
 # Office systems map with 3D office
 
-One website with two parts:
+One website with the look of the Vitals dashboard. The home page shows the systems, a summary and a small 3D office. It opens:
 
 - **Systems list:** search, sort, edit, add and remove office computers, as a list or as cards.
 - **3D office:** walk through the office and touch a desk to see the system there. Made with three.js.
@@ -24,6 +24,8 @@ Everything in this repository is public. Do not add passwords or license keys.
 
 Then open http://localhost:8000. There is no build step. Sizes in the 3D office are estimated from photos.
 
+`light.bin` holds the light in the 3D office, worked out once from the lamps, windows and light bounced from the walls and desks. If walls, desks or lamps move in `office3d.js`, this file must be made again.
+
 ## Changing the code
 
-Browsers keep old files for some minutes. After changing `store.js` or `office3d.js`, change its `?v=` value in `index.html` too.
+Browsers keep old files for some minutes. After changing `store.js` or `office3d.js`, change its `?v=` value in `index.html` too. For `light.bin` the value is in `office3d.js`.
