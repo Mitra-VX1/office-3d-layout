@@ -1,21 +1,19 @@
 // The 3D office for the systems map. Canvas #cv; show(true) = walk inside, show(false) = small model.
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {Reflector} from 'three/addons/objects/Reflector.js';
-import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
-import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
-import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
-import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 // Metres. x runs along the walkway (0 = dark glass, L = cabin glass); z from the white wall (0) to the windows (W).
 const L=13.9,W=6.5,H=2.9,E0=0,FAR=L+4.2,CZ=2.9,PZ=4.1,WF=L-2,BW=L+.05,QX=10.6,GH=2.62,SW=1.1,PI=Math.PI,$=i=>document.getElementById(i);
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const cv=$('cv'),R=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true,powerPreference:'high-performance'});
-R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=.86;R.setClearColor(0,0);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFShadowMap;
+R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=.9;R.setClearColor(0,0);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
 // nothing in the office moves, so the shadows are drawn once and kept
 R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true;
 const S=new T.Scene(),cam=new T.PerspectiveCamera(45,1,.1,90);
+// layer 1: small things that are left out of the blurred floor reflection
+cam.layers.enable(1);
 S.environment=new T.PMREMGenerator(R).fromScene(new RoomEnvironment(R),.04).texture;
 
 // ---------- painted textures ----------
@@ -27,7 +25,7 @@ const slab=canvas(2048,1024,(g,w,h)=>{const d=g.createImageData(w/2,h/2);for(let
  const t=canvas(w/2,h/2,k=>k.putImageData(d,0,0));g.imageSmoothingQuality='high';g.drawImage(t,0,0,w,h);g.fillStyle='#6d6b68';g.fillRect(0,0,w,3);g.fillRect(0,h/2,w,3);g.fillRect(0,0,3,h/2);g.fillRect(w/2,0,3,h/2);g.fillRect(w/4,h/2,3,h/2);g.fillRect(w*.75,h/2,3,h/2)});
 const wood=(a,b)=>canvas(1024,512,(g,w,h)=>{g.fillStyle=a;g.fillRect(0,0,w,h);for(let i=0;i<420;i++){g.strokeStyle=b;g.globalAlpha=.05+rnd()*.16;g.lineWidth=.6+rnd()*2.4;const y=rnd()*h,k=rnd()*9;g.beginPath();for(let x=0;x<=w;x+=32)g.lineTo(x,y+Math.sin(x/170+k)*7+Math.sin(x/61+k*3)*2);g.stroke()}});
 const slat=canvas(512,512,(g,w,h)=>{const s=wood('#b98c5b','#6b4522');g.drawImage(s,0,0,w,h);for(let y=0;y<h;y+=32){const q=g.createLinearGradient(0,y,0,y+32);q.addColorStop(0,'rgba(20,10,4,.85)');q.addColorStop(.24,'rgba(20,10,4,.55)');q.addColorStop(.3,'rgba(255,230,190,.18)');q.addColorStop(1,'rgba(0,0,0,.08)');g.fillStyle=q;g.fillRect(0,y,w,32)}});
-const weave=canvas(256,256,(g,w,h)=>{g.fillStyle='#b7a591';g.fillRect(0,0,w,h);for(let i=0;i<w;i+=2){g.fillStyle=`rgba(${i%4?'60,40,25':'255,245,230'},${.03+rnd()*.05})`;g.fillRect(i,0,1,h);g.fillRect(0,i,w,1)}});
+const weave=canvas(256,256,(g,w,h)=>{g.fillStyle='#b7a591';g.fillRect(0,0,w,h);for(let i=0;i<w;i+=2){g.fillStyle=`rgba(${i%4?'60,40,25':'255,245,230'},${.05+rnd()*.09})`;g.fillRect(i,0,1,h);g.fillRect(0,i,w,1)}});
 const paint=canvas(256,256,(g,w,h)=>{const d=g.createImageData(w,h);for(let i=0;i<w*h;i++){const c=120+rnd()*30+fbm(i%w/9,(i/w|0)/9)*50;d.data.set([c,c,c,255],i*4)}g.putImageData(d,0,0)});
 const net=canvas(64,64,(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);g.fillStyle='#4a4a4a';for(let y=0;y<4;y++)for(let x=0;x<4;x++){g.beginPath();g.ellipse(x*16+(y%2?12:4),y*16+8,4.6,5.4,0,0,7);g.fill()}});
 const groove=canvas(1024,2048,(g,w,h)=>{g.fillStyle='#ecebe8';g.fillRect(0,0,w,h);const y=h*.52;for(let i=-34;i<30;i++){const a=w*.52+i*62;g.strokeStyle='#a3a2a0';g.lineWidth=i%4?8:20;g.beginPath();g.moveTo(a-1500,y-1500);g.lineTo(a,y);g.lineTo(a-1500,y+1500);g.stroke()}});
@@ -48,10 +46,10 @@ const M=(c,r=.6,o={})=>new T.MeshStandardMaterial({color:c,roughness:r,envMapInt
 const G=(c,op,o={})=>new T.MeshPhysicalMaterial({color:c,transparent:true,opacity:op,roughness:.04,metalness:0,envMapIntensity:.9,side:2,depthWrite:false,...o});
 const bump=tex(paint,8,3,false),scr=(c,i)=>M(0x000000,.3,{emissive:0xffffff,emissiveMap:tex(c),emissiveIntensity:i});
 const m={floor:M(0xb9b5ae,.34,{map:tex(slab,(FAR-E0)/3.2,W/1.6),envMapIntensity:.45}),wall:M(0xddd8d0,.92,{bumpMap:bump,bumpScale:.6}),ceil:M(0xf5f2ec,.95,{emissive:0xfff4e6,emissiveIntensity:.13}),skirt:M(0x8b8a88,.5),
-top:M(0xe6dfd1,.32),steel:M(0xe2e3e4,.38),part:M(0xd2ab8c,.38),blk:M(0x232427,.42),plastic:M(0x2a2b2e,.5),seat:M(0x26272a,.95),net:M(0x2b2c2f,.8,{alphaMap:tex(net,14,14,false),transparent:true,side:2}),silver:M(0xc3c6ca,.28,{metalness:.85}),
+top:M(0xe6dfd1,.32),steel:M(0xe2e3e4,.38),part:M(0xd2ab8c,.38),blk:M(0x111214,.42),plastic:M(0x17181b,.5),seat:M(0x141518,.95),net:M(0x1a1b1e,.8,{alphaMap:tex(net,14,14,false),transparent:true,side:2}),silver:M(0xc3c6ca,.28,{metalness:.85}),
 off:M(0x07080a,.14,{envMapIntensity:.8}),plan:scr(plan,.95),model:scr(model,.85),cad:scr(cad,1.1),keys:M(0xffffff,.55,{map:tex(keys)}),lap:M(0x9da1a6,.32,{metalness:.7}),
-glass:G(0x16211f,.11,{envMapIntensity:3.2,roughness:.02}),dark:G(0x0b0d0e,.8,{envMapIntensity:1.2}),frost:G(0xc4c3aa,.975,{roughness:.55}),mint:G(0xc3ddd2,.92,{roughness:.12}),
-wood:M(0xffffff,.45,{map:tex(wood('#c39a68','#7a5128'))}),slat:M(0xffffff,.7,{map:tex(slat,9,1.9)}),slat2:M(0xffffff,.7,{map:tex(slat,.4,6)}),blind:M(0xffffff,.95,{map:tex(weave,4,4),emissive:0xc9a987,emissiveIntensity:.2}),day:new T.MeshBasicMaterial({color:new T.Color(1.5,1.6,1.75)}),lamp:new T.MeshBasicMaterial({color:new T.Color(4,3.8,3.4)}),
+glass:G(0xdfeeee,.13),dark:G(0x0b0d0e,.8,{envMapIntensity:1.2}),frost:G(0xc4c3aa,.975,{roughness:.55}),mint:G(0xc3ddd2,.92,{roughness:.12}),
+wood:M(0xffffff,.45,{map:tex(wood('#c39a68','#7a5128'))}),slat:M(0xffffff,.7,{map:tex(slat,9,1.9)}),slat2:M(0xffffff,.7,{map:tex(slat,.4,6)}),blind:M(0xffffff,.95,{map:tex(weave,4,4),emissive:0xc9a987,emissiveIntensity:.2}),day:new T.MeshBasicMaterial({color:new T.Color(3.2,3.4,3.6)}),lamp:new T.MeshBasicMaterial({color:new T.Color(4,3.8,3.4)}),
 groove:M(0xffffff,.8,{map:tex(groove)}),paper:M(0xf4f2ec,.9),sheet:M(0xffffff,.85,{map:tex(sheet),side:2}),bottle:M(0xa9b0b6,.22,{metalness:.9}),teal:M(0x2f8f83,.35),lilac:M(0x9d86c4,.4),grom:M(0xb9b9b7,.5),red:M(0xa31f1a,.5)};
 
 // ---------- geometry helpers: everything is merged by material, repeated things are instanced ----------
@@ -61,10 +59,12 @@ const tube=(pts,r,n=24,closed=false,s=8)=>new T.TubeGeometry(new T.CatmullRomCur
 const surf=(nu,nv,f)=>{const g=new T.PlaneGeometry(1,1,nu,nv),p=g.attributes.position;for(let i=0;i<p.count;i++)p.setXYZ(i,...f(p.getX(i)+.5,p.getY(i)+.5));g.computeVertexNormals();return g};
 const poly=(pts,d)=>{const s=new T.Shape(pts.map(p=>new T.Vector2(...p)));return new T.ExtrudeGeometry(s,{depth:d,bevelEnabled:true,bevelSize:.004,bevelThickness:.004,bevelSegments:2}).translate(0,0,-d/2)};
 class Kit{constructor(){this.b=new Map()}add(mt,g,mx){g=g.index?g.toNonIndexed():g.clone();for(const k in g.attributes)if(!['position','normal','uv'].includes(k))g.deleteAttribute(k);if(mx)g.applyMatrix4(mx);this.b.has(mt)||this.b.set(mt,[]);this.b.get(mt).push(g);return this}
- put(list){for(const[mt,gs]of this.b){const g=mergeGeometries(gs),o=list?new T.InstancedMesh(g,mt,list.length):new T.Mesh(g,mt);if(list){list.forEach((x,i)=>o.setMatrixAt(i,x));o.computeBoundingSphere()}o.castShadow=!mt.transparent||mt==m.net;o.receiveShadow=!mt.isMeshBasicMaterial;o.userData.noAO=!!mt.transparent;S.add(o)}}}
+ // list = places of a repeated thing, kept in one group per desk row, so rows out of view are not drawn
+ put(list,small){const rows=new Map();for(const x of list||[]){const k=Math.round((x.elements[12]-1.75)/2.6);rows.has(k)||rows.set(k,[]);rows.get(k).push(x)}
+  for(const[mt,gs]of this.b){const g=mergeVertices(mergeGeometries(gs));for(const l of list?rows.values():[0]){const o=l?new T.InstancedMesh(g,mt,l.length):new T.Mesh(g,mt);if(l){l.forEach((x,i)=>o.setMatrixAt(i,x));o.computeBoundingSphere()}o.castShadow=!mt.transparent||mt==m.net;o.receiveShadow=!mt.isMeshBasicMaterial;if(small)o.layers.set(1);S.add(o)}}}}
 const st=new Kit(),box=(w,h,d,x,y,z,mt,ry=0,r)=>st.add(mt,r?rb(w,h,d,r):bx(w,h,d),mat4(x,y,z,ry));
 // one-sided wall: seen from inside, see-through from outside
-const wall=(w,h,x,y,z,ry,mt=m.wall)=>{const p=new T.Mesh(new T.PlaneGeometry(w,h),mt);p.position.set(x,y,z);p.rotation.y=ry;p.receiveShadow=true;p.userData.noAO=mt==m.day||mt==m.blind;S.add(p)};
+const wall=(w,h,x,y,z,ry,mt=m.wall)=>{const p=new T.Mesh(new T.PlaneGeometry(w,h),mt);p.position.set(x,y,z);p.rotation.y=ry;p.receiveShadow=true;S.add(p)};
 
 // ---------- shell ----------
 const floor=new T.Mesh(new T.PlaneGeometry(FAR-E0,W),m.floor);floor.rotation.x=-PI/2;floor.position.set((FAR+E0)/2,0,W/2);floor.receiveShadow=true;S.add(floor);
@@ -117,10 +117,10 @@ for(const[z1,z2]of[[.02,CZ-.05]]){const x1=L+.04,x2=FAR-.01,b=.5,cz=(z1+z2)/2,cx
  for(const s of[-1,1])for(const k of[-1,1]){add(cy(.07,.07,.01,28),m.lamp,cx+s*(w/2-1),H-h-.003,cz+k*(d/2-b/2+.02));add(new T.TorusGeometry(.075,.008,8,28),m.steel,cx+s*(w/2-1),H-h-.003,cz+k*(d/2-b/2+.02),PI/2)}}
  // join all pieces of one material, so the ceiling is quick to draw
  const by=new Map();for(const o of[...ceil.children]){o.updateMatrix();const g=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(o.matrix);by.has(o.material)||by.set(o.material,[]);by.get(o.material).push(g);ceil.remove(o)}
- for(const[mt,gs]of by){const o=new T.Mesh(mergeGeometries(gs),mt);o.receiveShadow=!mt.isMeshBasicMaterial;ceil.add(o)}}
+ for(const[mt,gs]of by){const o=new T.Mesh(mergeVertices(mergeGeometries(gs)),mt);o.receiveShadow=!mt.isMeshBasicMaterial;ceil.add(o)}}
 
 // ---------- framed glass ----------
-const glass=(x1,z1,x2,z2,mt,n)=>{const l=Math.hypot(x2-x1,z2-z1),b=mat4((x1+x2)/2,0,(z1+z2)/2,-Math.atan2(z2-z1,x2-x1)),a=(mt,g,x,y,z=0)=>st.add(mt,g,b.clone().multiply(mat4(x,y,z)));const p=new T.Mesh(new T.PlaneGeometry(l,H-.1),mt);p.applyMatrix4(b.clone().multiply(mat4(0,H/2,0)));p.userData.noAO=true;p.renderOrder=2;S.add(p);
+const glass=(x1,z1,x2,z2,mt,n)=>{const l=Math.hypot(x2-x1,z2-z1),b=mat4((x1+x2)/2,0,(z1+z2)/2,-Math.atan2(z2-z1,x2-x1)),a=(mt,g,x,y,z=0)=>st.add(mt,g,b.clone().multiply(mat4(x,y,z)));const p=new T.Mesh(new T.PlaneGeometry(l,H-.1),mt);p.applyMatrix4(b.clone().multiply(mat4(0,H/2,0)));p.renderOrder=2;S.add(p);
  a(m.blk,rb(l,.07,.06,.004),0,.035);a(m.blk,rb(l,.07,.06,.004),0,H-.035);for(let i=0;i<=n;i++)a(m.blk,i%n?rb(.012,H,.03,.003):rb(.055,H,.06,.004),-l/2+l*i/n,H/2)};
 const handle=(x,z)=>{st.add(m.blk,cy(.016,.016,.85),mat4(x,1.2,z));for(const y of[.88,1.52])st.add(m.blk,cy(.009,.009,.05),mat4(x+.025,y,z,0,0,PI/2))};
 glass(.03,0,.03,W,m.dark,6);wall(W,H,.012,H/2,W/2,PI/2,M(0x0a0b0c,.5));handle(.1,5.32);handle(.1,5.46);glass(L,0,L,CZ,m.glass,3);glass(L,CZ,L+.9,CZ,m.glass,1);
@@ -166,7 +166,7 @@ const bottle=c=>new Kit().add(c,new T.LatheGeometry([[0,0],[.034,0],[.036,.01],[
 // M dual monitors, O dual monitors switched off (not used or not working), L laptop, R laptop on the left and one system, P CAD printer (across two seats), - empty.
 // Seats 1.. are on the cabin side, the second half on the dark glass side; both count from the walkway to the white wall.
 const rows={A:[...'---MRM'],B:[...'OMMM-MMM'],C:[...'OOOMOOOO'],D:[...'LLP-MOMM'],E:[...'MMMO-M--']},X={A:12.15,B:9.55,C:6.95,D:4.35,E:1.75};
-const src={A:[1,2],B:[2,3],C:[3,4],D:[4,5],E:[5,6]},P={chair:[],shell:[],off:[],plan:[],model:[],cad:[],kb:[],cpu:[],lap:[],b1:[],b2:[],b3:[],dot:[],leg:[]},pick=[],seats=[];
+const src={A:[1,2],B:[2,3],C:[3,4],D:[4,5],E:[5,6]},P={chair:[],shell:[],off:[],plan:[],model:[],cad:[],kb:[],cpu:[],lap:[],b1:[],b2:[],b3:[],dot:[],leg:[]},seats=[];
 const legs=new Kit();for(const s of[-1,1])legs.add(m.steel,poly([[s*.55,.71],[s*.625,.71],[s*.66,.02],[s*.6,.02]],.05)).add(m.blk,cy(.02,.024,.02),mat4(s*.63,.01,0));legs.add(m.steel,rb(1.2,.04,.05,.004),mat4(0,.69,0));
 for(const r in rows){const n=rows[r].length/2,BL=n*SW,x=X[r];
  box(1.3,.026,BL,x,.737,BL/2+.01,m.top,0,.006);
@@ -191,10 +191,10 @@ for(const r in rows){const n=rows[r].length/2,BL=n*SW,x=X[r];
    p(surf(1,32,(u,v)=>{const q=f(1-v);return[(u-.5)*.84,q[0],q[1]]}),m.sheet)}
   if(t=='L'||t=='M'||t=='O'){const u=rnd();if(u<.18)P.b1.push(at(-.46,.75,.42));else if(u<.28)P.b2.push(at(-.45,.75,.4));else if(u<.36)P.b3.push(at(-.46,.75,.38));if(rnd()<.3)st.add(m.paper,bx(.21,.006+rnd()*.02,.29),at(-.42,.76,.5,j()*.5))}
   const sit=!(r=='C'&&i>=n)&&t!='P'&&!(r=='D'&&i==3);if(sit)P.chair.push(at(j()*.16,0,.86+rnd()*.12,j()*.9));
-  const id=r+(i+1);seats.push({id,r,t,sit,x,z:BL-SW*(k+.5),s});const hit=new T.Mesh(bx(SW-.05,.003,.64),new T.MeshBasicMaterial({color:0x0b8296,transparent:true,opacity:0,depthWrite:false}));hit.applyMatrix4(at(0,.753,.33));hit.visible=false;hit.userData={id,t,p:src[r][s>0?0:1],sit,noAO:true};S.add(hit);pick.push(hit);
+  const id=r+(i+1);seats.push({id,r,t,sit,x,z:BL-SW*(k+.5),s});
  });
 }
-new Kit().add(m.steel,new T.SphereGeometry(.013,12,8).scale(1,1,.5)).put(P.dot);legs.put(P.leg);
+new Kit().add(m.steel,new T.SphereGeometry(.013,12,8).scale(1,1,.5)).put(P.dot,true);legs.put(P.leg);
 
 // ---------- cabin and waiting room ----------
 {const cx=L+2.05,cz=1.35;box(2.4,.018,1.05,cx,.751,cz,m.mint,0,.008);for(const a of[-.7,.7])box(.09,.72,.75,cx+a,.37,cz,m.wood,0,.004);box(1.4,.45,.04,cx,.48,cz,m.wood);
@@ -205,44 +205,16 @@ for(let i=0;i<5;i++)st.add(m.paper,cy(.022,.022,.6),mat4(cx+.3+i*.05,.785+(i%2)*
 box(.24,.29,.92,FAR-.13,2.45,2.35,m.steel,0,.04);box(.24,.29,.92,BW-.17,2.3,5.15,m.steel,0,.04);box(.01,.02,.8,BW-.295,2.19,5.15,m.blk);
 P.chair.push(mat4(12.95,0,4.62,-PI/2+.15),mat4(12.92,0,5.3,-PI/2-.06),mat4(12.95,0,5.97,-PI/2-.2));box(.55,.026,2.05,BW-.33,.737,5.32,m.top,0,.006);for(const z of[4.33,6.31])box(.5,.72,.03,BW-.33,.36,z,m.steel);
 }
-chair.put(P.chair);shell.put(P.shell);for(const k of['off','plan','model','cad'])if(P[k].length)panel(m[k]).put(P[k]);kb.put(P.kb);cpu.put(P.cpu);lap.put(P.lap);
-[[m.bottle,P.b1],[m.teal,P.b2],[m.lilac,P.b3]].forEach(([c,l])=>l.length&&bottle(c).put(l));st.put();
+chair.put(P.chair);shell.put(P.shell);for(const k of['off','plan','model','cad'])if(P[k].length)panel(m[k]).put(P[k]);kb.put(P.kb,true);cpu.put(P.cpu);lap.put(P.lap,true);
+[[m.bottle,P.b1],[m.teal,P.b2],[m.lilac,P.b3]].forEach(([c,l])=>l.length&&bottle(c).put(l,true));st.put();
 
 // ---------- light ----------
-// light.bin holds the light at every 10 cm of the office, worked out once from the lamps, windows and all bounces:
-// colour (3) and main direction (3), as gzip. Without it the office uses simple lights.
-const GI=await fetch(new URL('./light.bin?v=dac5287f',import.meta.url)).then(r=>{if(!r.ok)throw 0;return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}).then(b=>{const n=[181,29,65],c=n[0]*n[1]*n[2],a=new Uint8Array(b);if(a.length!=c*6)throw 0;
- return[0,3].map(o=>{const d=new Uint8Array(c*4);for(let i=0;i<c;i++){for(let k=0;k<3;k++)d[i*4+k]=a[i+(o+k)*c];d[i*4+3]=255}const t=new T.Data3DTexture(d,...n);t.format=T.RGBAFormat;t.minFilter=t.magFilter=T.LinearFilter;t.needsUpdate=true;return t})}).catch(()=>null);
-const uni={giA:{value:GI?.[0]},giB:{value:GI?.[1]},giK:{value:.8},eye0:{value:new T.Vector3(7.6,1.45,3.6)},b0:{value:new T.Vector3(E0,0,0)},b1:{value:new T.Vector3(FAR,H-.1,W)}};
-const PARS=`
-varying vec3 vW;uniform highp sampler3D giA,giB;uniform float giK;uniform vec3 eye0,b0,b1;
-vec3 giAt(vec3 p,vec3 n){vec3 q=(p+n*.075-.0)/vec3(18.1,2.9,6.5);vec3 a=texture(giA,q).rgb,d=(texture(giB,q).rgb-.5)*4.;return a*a*4.*giK*max(.04,1.+dot(d,n));}
-`;
-const lit=s=>{Object.assign(s.uniforms,uni);
- s.vertexShader='varying vec3 vW;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvW=(modelMatrix*wq).xyz;');
- // reflections start from the place itself, not from far away
- const env=T.ShaderChunk.envmap_physical_pars_fragment.replace('reflectVec = inverseTransformDirection( reflectVec, viewMatrix );','reflectVec = inverseTransformDirection( reflectVec, viewMatrix );vec3 bt=max((b1-vW)/reflectVec,(b0-vW)/reflectVec);reflectVec=normalize(vW+reflectVec*max(0.,min(bt.x,min(bt.y,bt.z)))-eye0);');
- s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>'+PARS).replace('#include <envmap_physical_pars_fragment>',env)
- .replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
- {vec3 gn=inverseTransformDirection(geometryNormal,viewMatrix),gv=inverseTransformDirection(geometryViewDir,viewMatrix);irradiance=giAt(vW,gn)*PI;iblIrradiance=vec3(0.);
- #ifdef USE_ENVMAP
- radiance*=clamp(dot(giAt(vW,reflect(-gv,gn)),vec3(.333))*1.5,.03,1.25);
- #endif
- }`)};
-const sun=new T.DirectionalLight(0xfff7ee,GI?.75:1.45);sun.position.set(...(GI?[10.5,13,6.2]:[5,13,12]));sun.target.position.set(8,0,GI?3:2.5);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.0004;sun.shadow.normalBias=.012;sun.shadow.radius=6;Object.assign(sun.shadow.camera,{left:-11,right:11,top:7,bottom:-7,near:2,far:22});S.add(sun,sun.target);
-if(GI)S.traverse(o=>{if(o.material?.isMeshStandardMaterial)o.material.onBeforeCompile=lit});
-else{S.add(new T.HemisphereLight(0xf6f8ff,0xb8aea2,.8));for(const x of[2.5,7,11.5]){const s=new T.SpotLight(0xffe2bd,9,7,.75,.9,1.6);s.position.set(x,H-.2,1.3);s.target.position.set(x,1,0);S.add(s,s.target)}}
+S.add(new T.HemisphereLight(0xf6f8ff,0xb8aea2,.8));
+const sun=new T.DirectionalLight(0xffeeda,1.45);sun.position.set(5,13,12);sun.target.position.set(8,0,2.5);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.0004;sun.shadow.normalBias=.018;sun.shadow.radius=5;Object.assign(sun.shadow.camera,{left:-13,right:13,top:9,bottom:-9,near:2,far:32});S.add(sun,sun.target);
+for(const x of[2.5,7,11.5]){const s=new T.SpotLight(0xffe2bd,9,7,.75,.9,1.6);s.position.set(x,H-.2,1.3);s.target.position.set(x,1,0);S.add(s,s.target)}
 // polished floor reflection, only when standing inside
-const mirror=new Reflector(new T.PlaneGeometry(FAR-E0,W),{textureWidth:720,textureHeight:540,multisample:0,shader:{name:'floor',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null}},vertexShader:'uniform mat4 textureMatrix;varying vec4 u;varying vec3 w;void main(){u=textureMatrix*vec4(position,1.);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D tDiffuse;varying vec4 u;varying vec3 w;void main(){vec2 p=u.xy/u.w;vec3 c=vec3(0.);float t=0.;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){float k=exp(-float(i*i+j*j)*.32);c+=k*min(texture2D(tDiffuse,p+vec2(float(i)*.0032,float(j)*.0064)).rgb,vec3(2.));t+=k;}float f=pow(1.-abs(normalize(cameraPosition-w).y),3.);gl_FragColor=vec4(c/t,.05+.4*f);}'}});
-mirror.material.transparent=true;mirror.material.depthWrite=false;mirror.rotation.x=-PI/2;mirror.position.set(mid,.003,W/2);mirror.userData.noAO=true;S.add(mirror);
-// shiny things reflect this office: a picture all around from the middle of the room, taken twice so reflections also have reflections
-if(GI){mirror.visible=false;const c=new T.WebGLCubeRenderTarget(256,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}),k=new T.CubeCamera(.05,40,c),g=new T.PMREMGenerator(R);k.position.copy(uni.eye0.value);S.add(k);for(let i=0;i<2;i++){k.update(R,S);const old=S.environment;S.environment=g.fromCubemap(c.texture).texture;old.dispose()}S.remove(k);c.dispose();g.dispose();mirror.visible=true}
-
-// ---------- picture ----------
-const comp=new EffectComposer(R,new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,samples:4}));comp.addPass(new RenderPass(S,cam));
-// soft glow around lamps, only inside
-const bloom=new UnrealBloomPass(new T.Vector2(256,256),.1,.5,1.15);{const z=bloom.setSize.bind(bloom);bloom.setSize=(w,h)=>z(w/2,h/2)}comp.addPass(bloom);
-const out=new OutputPass();{const f=out.material.fragmentShader,i=f.lastIndexOf('}');out.material.fragmentShader=f.slice(0,i)+'float dn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;gl_FragColor.rgb+=dn/255.;\n}'}comp.addPass(out);
+const mirror=new Reflector(new T.PlaneGeometry(FAR-E0,W),{textureWidth:640,textureHeight:480,multisample:0,shader:{name:'floor',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null}},vertexShader:'uniform mat4 textureMatrix;varying vec4 u;varying vec3 w;void main(){u=textureMatrix*vec4(position,1.);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D tDiffuse;varying vec4 u;varying vec3 w;void main(){vec2 p=u.xy/u.w;vec3 c=vec3(0.);float t=0.;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){float k=exp(-float(i*i+j*j)*.32);c+=k*min(texture2D(tDiffuse,p+vec2(float(i)*.0032,float(j)*.0064)).rgb,vec3(2.));t+=k;}float f=pow(1.-abs(normalize(cameraPosition-w).y),3.);gl_FragColor=vec4(c/t,.05+.4*f);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}});
+mirror.material.transparent=true;mirror.material.depthWrite=false;mirror.rotation.x=-PI/2;mirror.position.set(mid,.003,W/2);S.add(mirror);
 
 // ---------- where you can walk: 10 cm grid, blocked by desks, tables and walls (chairs are passed over) ----------
 const Q=.1,GX=Math.ceil(FAR/Q),GZ=Math.ceil(W/Q),free=new Uint8Array(GX*GZ),PAD=.22;
@@ -266,8 +238,8 @@ const EYE=1.5,me={x:.75,z:5.4,yaw:0,pitch:-.12},still=matchMedia('(prefers-reduc
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),lim=a=>Math.max(-1.2,Math.min(1.2,a));
 const ask=()=>{raf||=requestAnimationFrame(frame)},hide=()=>$('hint').className='gone';
 // picture size: up to this many pixels; a slow computer gets fewer, changed only while standing still
-let budget=1.4e6,times=[],W0=0,H0=0,P0=0;
-function pace(ms){times.push(ms);if(times.length<30)return;const m=times.sort((a,b)=>a-b)[15];times=[];if(m>30&&budget>5e5)slower=true}
+let budget=2.2e6,times=[],W0=0,H0=0,P0=0;
+function pace(ms){times.push(ms);if(times.length<30)return;const m=times.sort((a,b)=>a-b)[15];times=[];if(m>21&&budget>8e5)slower=true}
 let slower=false;
 function frame(t){raf=0;const gap=last?t-last:0,dt=Math.min(.1,gap?gap/1000:.016);last=t;if(gap&&gap<200)pace(gap);
  if(held.size){const f=(held.has('ArrowUp')?1:0)-(held.has('ArrowDown')?1:0),s=(held.has('ArrowRight')?1:0)-(held.has('ArrowLeft')?1:0);me.yaw+=s*dt*1.7;const x=me.x+Math.cos(me.yaw)*f*dt*2.2,z=me.z+Math.sin(me.yaw)*f*dt*2.2;if(open(x,me.z))me.x=x;if(open(me.x,z))me.z=z}
@@ -277,23 +249,22 @@ function frame(t){raf=0;const gap=last?t-last:0,dt=Math.min(.1,gap?gap/1000:.016
   if(walk.t>=1)walk=null}
  if(turn){ease=Math.min(4.5,ease+dt*11);const k=1-Math.exp(-dt*ease),a=wrap(turn.yaw-me.yaw),b=turn.pitch-me.pitch;me.yaw+=a*k;me.pitch+=b*k;if(!walk&&Math.abs(a)+Math.abs(b)<.002)turn=null}else ease=0;
  drawNow();
- if(walk||turn||held.size||(want&&Math.abs(want.yaw-me.yaw)+Math.abs(want.pitch-me.pitch)>.0006))ask();else{last=0;if(slower&&!pts.size){slower=false;budget*=.7;size()}}}
-function drawNow(){if(!big)orbit();else{cam.position.set(me.x,EYE,me.z);cam.lookAt(me.x+Math.cos(me.yaw)*Math.cos(me.pitch),EYE+Math.sin(me.pitch),me.z+Math.sin(me.yaw)*Math.cos(me.pitch))}comp.render()}
+ if(walk||turn||held.size||(want&&Math.abs(want.yaw-me.yaw)+Math.abs(want.pitch-me.pitch)>.0006))ask();else{last=0;if(slower&&!pts.size){slower=false;budget=Math.max(8e5,budget*.75);size()}}}
+function drawNow(){if(!big)orbit();else{cam.position.set(me.x,EYE,me.z);cam.lookAt(me.x+Math.cos(me.yaw)*Math.cos(me.pitch),EYE+Math.sin(me.pitch),me.z+Math.sin(me.yaw)*Math.cos(me.pitch))}R.render(S,cam)}
 const aim=q=>{const x=q.x-me.x,z=q.z-me.z,d=Math.hypot(x,z);return d<.05?{yaw:me.yaw,pitch:-.12}:{yaw:Math.atan2(z,x),pitch:Math.max(-.36,Math.min(-.1,Math.atan2(q.y-EYE,d)))}};
 function goTo(x,z,see){want=null;const p=route(me.x,me.z,x,z);if(!p)return;const l=p.map((q,i)=>i?Math.hypot(q[0]-p[i-1][0],q[1]-p[i-1][1]):0),len=l.reduce((a,b)=>a+b);
  if(still.matches){[me.x,me.z]=p[p.length-1];walk=null;turn=null;if(see)Object.assign(me,aim(see));return ask()}
  if(len<.12){walk=null;if(see)turn=aim(see);return ask()}
  walk={p,l,len,see,t:0,time:Math.max(.8,Math.min(6,len/2.3+.5)),look:false};ask()}
-const rc=new T.Raycaster(),solid=[];S.traverse(o=>{if(o.isMesh&&o!=mirror&&!pick.includes(o)&&(!o.material.transparent||o.material==m.frost||o.material==m.mint))solid.push(o)});
-function touch(cx,cy){const bb=cv.getBoundingClientRect();rc.setFromCamera(new T.Vector2((cx-bb.left)/bb.width*2-1,1-(cy-bb.top)/bb.height*2),cam);const h=rc.intersectObjects(solid,false)[0];if(!h)return;const q=h.point,sq=h.object==floor?null:seatAt(q);if(sq)return seat(sq.id);on.pick?.(null);mark(null);
+const rc=new T.Raycaster();rc.layers.enable(1);const solid=[];S.traverse(o=>{if(o.isMesh&&o!=mirror&&(!o.material.transparent||o.material==m.frost||o.material==m.mint))solid.push(o)});
+function touch(cx,cy){const bb=cv.getBoundingClientRect();rc.setFromCamera(new T.Vector2((cx-bb.left)/bb.width*2-1,1-(cy-bb.top)/bb.height*2),cam);const h=rc.intersectObjects(solid,false)[0];if(!h)return;const q=h.point,sq=h.object==floor?null:seatAt(q);if(sq)return seat(sq.id);on.pick?.(null);
  // step back a little from the thing touched, so it is in view; the floor is walked to exactly
  if(h.object==floor)return goTo(q.x,q.z);const d=Math.hypot(q.x-me.x,q.z-me.z)||1,b=q.y<H-.35?Math.min(q.x>L+1.5?3:1.2,d*.6):0;goTo(q.x-(q.x-me.x)/d*b,q.z-(q.z-me.z)/d*b,q.y<H-.35?q:null)}
 // ---------- seats: touch anything on a desk, or its chair or computer, to go there and pick it ----------
 export const on={pick:null};
-const mark=id=>pick.forEach(p=>{p.visible=p.userData.id==id;p.material.opacity=.45});
 const seatAt=q=>q.y<1.4&&seats.find(k=>{const d=q.x-k.x,s=Math.abs(d)<.03?Math.sign(me.x-k.x):Math.sign(d);return s==k.s&&Math.abs(d)<1.25&&Math.abs(q.z-k.z)<SW/2+.01});
 export const seatList=()=>seats.map(k=>k.id);
-export function seat(id){const k=seats.find(q=>q.id==id);if(!k)return;mark(id);const z=k.z-(id=='D3'?SW/2:id=='D4'?-SW/2:0);goTo(k.x+k.s*1.45,z,{x:k.x+k.s*.2,y:.95,z});on.pick?.(id)}
+export function seat(id){const k=seats.find(q=>q.id==id);if(!k)return;const z=k.z-(id=='D3'?SW/2:id=='D4'?-SW/2:0);goTo(k.x+k.s*1.45,z,{x:k.x+k.s*.2,y:.95,z});on.pick?.(id)}
 const zoom=f=>{fov=Math.max(30,Math.min(82,f));cam.fov=fov;cam.updateProjectionMatrix();ask()};
 const pts=new Map();let moved=false,gap=0;
 cv.addEventListener('pointerdown',e=>{if(e.button)return;cv.setPointerCapture(e.pointerId);if(!pts.size)moved=false;pts.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY});if(pts.size>1){moved=true;gap=0}});
@@ -308,8 +279,8 @@ cv.addEventListener('keydown',e=>{if(!/^Arrow/.test(e.key))return;e.preventDefau
 cv.addEventListener('keyup',e=>held.delete(e.key));cv.addEventListener('blur',()=>held.clear());
 cv.addEventListener('webglcontextrestored',()=>{R.shadowMap.needsUpdate=true;ask()});
 // a new size is drawn at once, so the picture never blinks
-function size(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;const p=Math.min(devicePixelRatio,2,Math.max(.8,Math.sqrt(budget/(w*h))));
- if(w!=W0||h!=H0||p!=P0){W0=w;H0=h;P0=p;R.setPixelRatio(p);R.setSize(w,h,false);comp.setPixelRatio(p);comp.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}drawNow()}
+function size(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;const p=Math.min(Math.max(1.5,Math.min(devicePixelRatio,2.5)),Math.max(.8,Math.sqrt(budget/(w*h))));
+ if(w!=W0||h!=H0||p!=P0){W0=w;H0=h;P0=p;R.setPixelRatio(p);R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}drawNow()}
 // ---------- small model (seen from above, no ceiling) or full walk-through ----------
 // eye.f goes from 0 (whole office) to 1 (close to one desk); frac = part of the width not under the side panels
 let big=false,az=.86,frac=1,goal={x:mid,z:W/2,f:0},gl=0,gt=0;const eye={...goal};
@@ -322,6 +293,6 @@ function orbit(){const e=.86,t=new T.Vector3(mid,.5,W/2);cam.fov=26;cam.updatePr
  let k=0;const v=new T.Vector3(),ty=Math.tan(cam.fov*PI/360),tx=ty*cam.aspect*frac;for(const x of[E0,FAR])for(const y of[0,H])for(const z of[0,W]){v.set(x,y,z).applyMatrix4(cam.matrixWorldInverse);k=Math.max(k,30+v.z+Math.max(Math.abs(v.x)/tx,Math.abs(v.y)/ty)*1.04)}
  t.set(eye.x,.5+.3*eye.f,eye.z);cam.position.copy(t).addScaledVector(d,k+(Math.min(k,12)-k)*eye.f)}
 export function spin(a){az+=a;ask()}
-export function show(v){big=v;mark(null);ceil.visible=mirror.visible=bloom.enabled=v;uni.giK.value=v?.82:1.2;sun.intensity=GI?v?.42:.85:1.45;walk=turn=want=null;held.clear();last=0;if(v){fov=cv.clientWidth<cv.clientHeight?70:60;cam.fov=fov;cam.updateProjectionMatrix()}size()}
+export function show(v){big=v;ceil.visible=mirror.visible=v;walk=turn=want=null;held.clear();last=0;if(v){fov=cv.clientWidth<cv.clientHeight?70:60;cam.fov=fov;cam.updateProjectionMatrix()}size()}
 // draw the inside once now, so opening the full 3D does not stutter
 show(true);show(false);new ResizeObserver(()=>{if(cv.clientWidth!=W0||cv.clientHeight!=H0)size()}).observe(cv);

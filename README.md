@@ -24,8 +24,6 @@ Everything in this repository is public. Do not add passwords or license keys.
 
 Then open http://localhost:8000. There is no build step. Sizes in the 3D office are estimated from photos.
 
-`light.bin` holds the light in the 3D office, worked out once from the lamps, windows and light bounced from the walls and desks. If walls, desks or lamps move in `office3d.js`, this file must be made again.
-
 ## Changing the code
 
-Browsers keep old files for some minutes. After changing `store.js` or `office3d.js`, change its `?v=` value in `index.html` too. For `light.bin` the value is in `office3d.js`.
+Browsers keep old files for some minutes. After changing `store.js` or `office3d.js`, change its `?v=` value in `index.html` too.
