@@ -8,9 +8,7 @@ import {Reflector} from 'three/addons/objects/Reflector.js';
 const L=13.9,W=6.5,H=2.9,E0=0,FAR=L+4.2,CZ=2.9,PZ=4.1,WF=L-2,BW=L+.05,QX=10.6,GH=2.62,SW=1.1,PI=Math.PI,$=i=>document.getElementById(i);
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const cv=$('cv'),R=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true,powerPreference:'high-performance'});
-R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=.94;R.setClearColor(0,0);R.shadowMap.enabled=true;R.shadowMap.type=T.BasicShadowMap;
-// soft shadow edge from 4 blended samples; much lighter for phones than the built-in soft shadows
-T.ShaderChunk.shadowmap_pars_fragment=T.ShaderChunk.shadowmap_pars_fragment.replace('shadow = texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z );','vec2 sp=shadowCoord.xy*shadowMapSize-.5,sf=fract(sp),s0=(floor(sp)+.5)/shadowMapSize,s1=s0+1./shadowMapSize;shadow=mix(mix(texture2DCompare(shadowMap,s0,shadowCoord.z),texture2DCompare(shadowMap,vec2(s1.x,s0.y),shadowCoord.z),sf.x),mix(texture2DCompare(shadowMap,vec2(s0.x,s1.y),shadowCoord.z),texture2DCompare(shadowMap,s1,shadowCoord.z),sf.x),sf.y);');
+R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=.88;R.setClearColor(0,0);R.shadowMap.enabled=true;R.shadowMap.type=T.VSMShadowMap;
 // nothing in the office moves, so the shadows are drawn once and kept
 R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true;
 const S=new T.Scene(),cam=new T.PerspectiveCamera(45,1,.1,90);
@@ -47,10 +45,10 @@ const sheet=canvas(1024,900,(g,w,h)=>{g.fillStyle='#fbfaf6';g.fillRect(0,0,w,h);
 const M=(c,r=.6,o={})=>new T.MeshStandardMaterial({color:c,roughness:r,envMapIntensity:.55,...o});
 const G=(c,op,o={})=>new T.MeshStandardMaterial({color:c,transparent:true,opacity:op,roughness:.04,metalness:0,envMapIntensity:.9,side:2,depthWrite:false,...o});
 const bump=tex(paint,8,3,false),scr=(c,i)=>M(0x000000,.3,{emissive:0xffffff,emissiveMap:tex(c),emissiveIntensity:i});
-const m={floor:M(0xb9b5ae,.34,{map:tex(slab,(FAR-E0)/3.2,W/1.6),envMapIntensity:.45}),wall:M(0xddd8d0,.92,{bumpMap:bump,bumpScale:.6}),ceil:M(0xf5f2ec,.95,{emissive:0xfff4e6,emissiveIntensity:.13}),skirt:M(0x8b8a88,.5),
+const m={floor:M(0xcfcac2,.62,{map:tex(slab,(FAR-E0)/3.2,W/1.6),envMapIntensity:.35}),wall:M(0xdad8d1,.92,{bumpMap:bump,bumpScale:.6}),ceil:M(0xf5f2ec,.95,{emissive:0xfff4e6,emissiveIntensity:.13}),skirt:M(0x8b8a88,.5),
 top:M(0xe6dfd1,.32),steel:M(0xe2e3e4,.38),part:M(0xd2ab8c,.38),blk:M(0x111214,.42),plastic:M(0x17181b,.5),seat:M(0x141518,.95),net:M(0x1a1b1e,.8,{opacity:.72,alphaMap:tex(net,14,14,false),transparent:true,side:2}),silver:M(0xc3c6ca,.28,{metalness:.85}),
 off:M(0x07080a,.14,{envMapIntensity:.8}),plan:scr(plan,.95),model:scr(model,.85),cad:scr(cad,1.1),keys:M(0xffffff,.55,{map:tex(keys)}),lap:M(0x9da1a6,.32,{metalness:.7}),
-glass:G(0xdfeeee,.22),dark:G(0x0b0d0e,.8,{envMapIntensity:1.2}),frost:G(0xc4c3aa,.975,{roughness:.55}),mint:G(0xc3ddd2,.92,{roughness:.12}),
+glass:G(0xe4eae9,.17),dark:G(0x0b0d0e,.8,{envMapIntensity:1.2}),frost:G(0xc4c3aa,.975,{roughness:.55}),mint:G(0xc3ddd2,.92,{roughness:.12}),
 wood:M(0xffffff,.45,{map:tex(wood('#c39a68','#7a5128'))}),slat:M(0xffffff,.7,{map:tex(slat,9,1.9)}),slat2:M(0xffffff,.7,{map:tex(slat,.4,6)}),blind:M(0xffffff,.95,{map:tex(weave,4,4),emissive:0xc9a987,emissiveIntensity:.2}),day:new T.MeshBasicMaterial({color:new T.Color(3.2,3.4,3.6)}),lamp:new T.MeshBasicMaterial({color:new T.Color(4,3.8,3.4)}),
 groove:M(0xffffff,.8,{map:tex(groove)}),paper:M(0xf4f2ec,.9),sheet:M(0xffffff,.85,{map:tex(sheet),side:2}),bottle:M(0xa9b0b6,.22,{metalness:.9}),teal:M(0x2f8f83,.35),lilac:M(0x9d86c4,.4),grom:M(0xb9b9b7,.5),red:M(0xa31f1a,.5)};
 
@@ -63,7 +61,7 @@ const poly=(pts,d)=>{const s=new T.Shape(pts.map(p=>new T.Vector2(...p)));return
 class Kit{constructor(){this.b=new Map()}add(mt,g,mx){g=g.index?g.toNonIndexed():g.clone();for(const k in g.attributes)if(!['position','normal','uv'].includes(k))g.deleteAttribute(k);if(mx)g.applyMatrix4(mx);this.b.has(mt)||this.b.set(mt,[]);this.b.get(mt).push(g);return this}
  // list = places of a repeated thing, kept in one group per desk row, so rows out of view are not drawn
  put(list,small){const rows=new Map();for(const x of list||[]){const k=Math.round((x.elements[12]-1.75)/2.6);rows.has(k)||rows.set(k,[]);rows.get(k).push(x)}
-  for(const[mt,gs]of this.b){const g=mergeVertices(mergeGeometries(gs));for(const l of list?rows.values():[0]){const o=l?new T.InstancedMesh(g,mt,l.length):new T.Mesh(g,mt);if(l){l.forEach((x,i)=>o.setMatrixAt(i,x));o.computeBoundingSphere()}o.castShadow=!mt.transparent||mt==m.net;o.receiveShadow=!mt.isMeshBasicMaterial;if(small)o.layers.set(1);S.add(o)}}}}
+  for(const[mt,gs]of this.b){const g=mergeVertices(mergeGeometries(gs));for(const l of list?rows.values():[0]){const o=l?new T.InstancedMesh(g,mt,l.length):new T.Mesh(g,mt);if(l){l.forEach((x,i)=>o.setMatrixAt(i,x));o.computeBoundingSphere()}o.castShadow=(!mt.transparent||mt==m.net)&&!(this==st&&[m.wall,m.ceil,m.blk,m.skirt].includes(mt));o.receiveShadow=!mt.isMeshBasicMaterial;if(small)o.layers.set(1);S.add(o)}}}}
 const st=new Kit(),box=(w,h,d,x,y,z,mt,ry=0,r)=>st.add(mt,r?rb(w,h,d,r):bx(w,h,d),mat4(x,y,z,ry));
 // one-sided wall: seen from inside, see-through from outside
 const wall=(w,h,x,y,z,ry,mt=m.wall)=>{const p=new T.Mesh(new T.PlaneGeometry(w,h),mt);p.position.set(x,y,z);p.rotation.y=ry;p.receiveShadow=true;S.add(p)};
@@ -116,7 +114,7 @@ for(const z of[.75,2.35,3.95]){disc(9.62,z);disc(4.62,z)}for(const x of[1.4,2.85
 for(const[x,z]of[[7.5,2.35],[2.1,2.35]]){add(bx(.95,.02,.95),m.steel,x,Y-.01,z);add(rb(.84,.04,.84,.018,3),m.ceil,x,Y-.035,z);for(const s of[-1,1]){add(bx(.56,.006,.055),m.blk,x,Y-.056,z+s*.345);add(bx(.055,.006,.56),m.blk,x+s*.345,Y-.056,z);add(bx(.54,.004,.03),m.steel,x,Y-.06,z+s*.35);add(bx(.03,.004,.54),m.steel,x+s*.35,Y-.06,z)}add(bx(.5,.006,.5),m.grom,x,Y-.056,z);for(let i=-6;i<7;i++)add(bx(.48,.004,.006),m.steel,x,Y-.061,z+i*.037)}
 add(cy(.03,.03,.05),m.steel,9.12,H-.3,W-.06);add(new T.SphereGeometry(.04,16,12),m.blk,9.12,H-.34,W-.08);
 for(const x of[2.7,8.1,13.2]){add(cy(.05,.055,.05),m.steel,x,H-.17,.35);add(new T.SphereGeometry(.035,16,12),m.blk,x,H-.21,.37)}
-for(const[z1,z2]of[[.02,CZ-.05]]){const x1=L+.04,x2=FAR-.01,b=.5,cz=(z1+z2)/2,cx=(x1+x2)/2,w=x2-x1,d=z2-z1,h=.17,ring=(i,t,h,y,mt)=>{const W2=w-i*2,D=d-i*2;for(const s of[-1,1]){add(bx(W2,h,t),mt,cx,y,cz+s*(D/2-t/2));add(bx(t,h,D-t*2),mt,cx+s*(W2/2-t/2),y,cz)}};
+for(const[z1,z2]of[[0,CZ-.02]]){const x1=L+.02,x2=FAR,b=.5,cz=(z1+z2)/2,cx=(x1+x2)/2,w=x2-x1,d=z2-z1,h=.17,ring=(i,t,h,y,mt)=>{const W2=w-i*2,D=d-i*2;for(const s of[-1,1]){add(bx(W2,h,t),mt,cx,y,cz+s*(D/2-t/2));add(bx(t,h,D-t*2),mt,cx+s*(W2/2-t/2),y,cz)}};
  ring(0,b,h,H-h/2,m.ceil);ring(b-.07,.07,.05,H-h-.02,m.ceil);add(new T.PlaneGeometry(w-b*2,d-b*2),glow,cx,H-.004,cz,PI/2);
  ring(b+.32,.05,.035,H-.022,m.ceil);ring(b+.5,.012,.012,H-.012,m.steel);
  for(const s of[-1,1])for(const k of[-1,1]){add(cy(.07,.07,.01,28),m.lamp,cx+s*(w/2-1),H-h-.003,cz+k*(d/2-b/2+.02));add(new T.TorusGeometry(.075,.008,8,28),m.steel,cx+s*(w/2-1),H-h-.003,cz+k*(d/2-b/2+.02),PI/2)}}
@@ -214,11 +212,13 @@ chair.put(P.chair);shell.put(P.shell);for(const k of['off','plan','model','cad']
 [[m.bottle,P.b1],[m.teal,P.b2],[m.lilac,P.b3]].forEach(([c,l])=>l.length&&bottle(c).put(l,true));st.put();
 
 // ---------- light ----------
-S.add(new T.HemisphereLight(0xfbfbff,0xc8bfb4,.9));
-const sun=new T.DirectionalLight(0xffeeda,1.3);sun.position.set(5,13,12);sun.target.position.set(8,0,2.5);sun.castShadow=true;sun.shadow.mapSize.set(3072,3072);sun.shadow.bias=-.0004;sun.shadow.normalBias=.025;Object.assign(sun.shadow.camera,{left:-13,right:13,top:9,bottom:-9,near:2,far:32});S.add(sun,sun.target);
+S.add(new T.HemisphereLight(0xfcfcfa,0xc6c1b8,.9));
+// soft light from the ceiling with wide, blurred shadows under the furniture; it starts just below the ceiling (near), or the ceiling would shade everything
+const sun=new T.DirectionalLight(0xfff4e8,.75);sun.position.set(mid,14,W/2);sun.target.position.set(mid,0,W/2);sun.castShadow=true;sun.shadow.mapSize.set(2048,1024);sun.shadow.bias=-.0005;sun.shadow.normalBias=.02;sun.shadow.radius=9;sun.shadow.blurSamples=25;Object.assign(sun.shadow.camera,{left:-9.4,right:9.4,top:3.6,bottom:-3.6,near:11.5,far:14.5});S.add(sun,sun.target);
+const room1=new T.DirectionalLight(0xfff4e8,.75);room1.position.set(-3,4,9.5);S.add(room1);
 const fill=new T.DirectionalLight(0xfff6ea,.5);fill.position.set(4,5,-9);S.add(fill);
 // polished floor reflection, only when standing inside
-const mirror=new Reflector(new T.PlaneGeometry(FAR-E0,W),{textureWidth:288,textureHeight:216,multisample:4,shader:{name:'floor',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null}},vertexShader:'uniform mat4 textureMatrix;varying vec4 u;varying vec3 w;void main(){u=textureMatrix*vec4(position,1.);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D tDiffuse;varying vec4 u;varying vec3 w;void main(){vec2 p=u.xy/u.w;vec3 c=vec3(0.);float t=0.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){float k=exp(-float(i*i+j*j)*.75);c+=k*min(texture2D(tDiffuse,p+vec2(float(i)*.0042,float(j)*.0075)).rgb,vec3(2.));t+=k;}float f=pow(1.-abs(normalize(cameraPosition-w).y),3.);gl_FragColor=vec4(c/t,.05+.4*f);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}});
+const mirror=new Reflector(new T.PlaneGeometry(FAR-E0,W),{textureWidth:288,textureHeight:216,multisample:4,shader:{name:'floor',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null}},vertexShader:'uniform mat4 textureMatrix;varying vec4 u;varying vec3 w;void main(){u=textureMatrix*vec4(position,1.);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D tDiffuse;varying vec4 u;varying vec3 w;void main(){vec2 p=u.xy/u.w;vec3 c=vec3(0.);float t=0.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){float k=exp(-float(i*i+j*j)*.75);c+=k*min(texture2D(tDiffuse,p+vec2(float(i)*.0042,float(j)*.0075)).rgb,vec3(2.));t+=k;}float f=pow(1.-abs(normalize(cameraPosition-w).y),3.);gl_FragColor=vec4(c/t,.02+.15*f);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}});
 mirror.material.transparent=true;mirror.material.depthWrite=false;mirror.rotation.x=-PI/2;mirror.position.set(mid,.003,W/2);S.add(mirror);
 
 // ---------- where you can walk: 10 cm grid, blocked by desks, tables and walls (chairs are passed over) ----------
