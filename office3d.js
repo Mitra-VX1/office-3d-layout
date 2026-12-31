@@ -8,7 +8,7 @@ import {Reflector} from 'three/addons/objects/Reflector.js';
 const L=13.9,W=6.5,H=2.9,E0=0,FAR=L+4.2,CZ=2.9,PZ=4.1,WF=L-2,BW=L+.05,QX=10.6,GH=2.62,SW=1.1,PI=Math.PI,$=i=>document.getElementById(i);
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const cv=$('cv'),R=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true,powerPreference:'high-performance'});
-R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1;R.setClearColor(0,0);R.shadowMap.enabled=true;R.shadowMap.type=T.BasicShadowMap;
+R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=.94;R.setClearColor(0,0);R.shadowMap.enabled=true;R.shadowMap.type=T.BasicShadowMap;
 // soft shadow edge from 4 blended samples; much lighter for phones than the built-in soft shadows
 T.ShaderChunk.shadowmap_pars_fragment=T.ShaderChunk.shadowmap_pars_fragment.replace('shadow = texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z );','vec2 sp=shadowCoord.xy*shadowMapSize-.5,sf=fract(sp),s0=(floor(sp)+.5)/shadowMapSize,s1=s0+1./shadowMapSize;shadow=mix(mix(texture2DCompare(shadowMap,s0,shadowCoord.z),texture2DCompare(shadowMap,vec2(s1.x,s0.y),shadowCoord.z),sf.x),mix(texture2DCompare(shadowMap,vec2(s0.x,s1.y),shadowCoord.z),texture2DCompare(shadowMap,s1,shadowCoord.z),sf.x),sf.y);');
 // nothing in the office moves, so the shadows are drawn once and kept
@@ -214,9 +214,9 @@ chair.put(P.chair);shell.put(P.shell);for(const k of['off','plan','model','cad']
 [[m.bottle,P.b1],[m.teal,P.b2],[m.lilac,P.b3]].forEach(([c,l])=>l.length&&bottle(c).put(l,true));st.put();
 
 // ---------- light ----------
-S.add(new T.HemisphereLight(0xffffff,0xd8d0c6,1.05));
+S.add(new T.HemisphereLight(0xfbfbff,0xc8bfb4,.9));
 const sun=new T.DirectionalLight(0xffeeda,1.3);sun.position.set(5,13,12);sun.target.position.set(8,0,2.5);sun.castShadow=true;sun.shadow.mapSize.set(3072,3072);sun.shadow.bias=-.0004;sun.shadow.normalBias=.025;Object.assign(sun.shadow.camera,{left:-13,right:13,top:9,bottom:-9,near:2,far:32});S.add(sun,sun.target);
-const fill=new T.DirectionalLight(0xfff6ea,.75);fill.position.set(4,5,-9);S.add(fill);
+const fill=new T.DirectionalLight(0xfff6ea,.5);fill.position.set(4,5,-9);S.add(fill);
 // polished floor reflection, only when standing inside
 const mirror=new Reflector(new T.PlaneGeometry(FAR-E0,W),{textureWidth:288,textureHeight:216,multisample:4,shader:{name:'floor',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null}},vertexShader:'uniform mat4 textureMatrix;varying vec4 u;varying vec3 w;void main(){u=textureMatrix*vec4(position,1.);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D tDiffuse;varying vec4 u;varying vec3 w;void main(){vec2 p=u.xy/u.w;vec3 c=vec3(0.);float t=0.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){float k=exp(-float(i*i+j*j)*.75);c+=k*min(texture2D(tDiffuse,p+vec2(float(i)*.0042,float(j)*.0075)).rgb,vec3(2.));t+=k;}float f=pow(1.-abs(normalize(cameraPosition-w).y),3.);gl_FragColor=vec4(c/t,.05+.4*f);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}});
 mirror.material.transparent=true;mirror.material.depthWrite=false;mirror.rotation.x=-PI/2;mirror.position.set(mid,.003,W/2);S.add(mirror);
